@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="日本の通勤電車をテーマにした2.5D風グリッドスライドパズル。スワイプで席を詰めて立ち客を全員座らせよう！" />
+  <meta name="description" content="向かい合わせのロングシートを詰めて立ち客を座らせ、色別の乗客グループを同じ色のドアへ一気に滑らせて降ろす2.5D風「電車ジャム」パズルゲーム！" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231867c0'/%3E%3Crect x='14' y='12' width='36' height='36' rx='8' fill='%23e3e9f1'/%3E%3Crect x='19' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Crect x='34' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Ccircle cx='22' cy='40' r='3' fill='%23facc15'/%3E%3Ccircle cx='42' cy='40' r='3' fill='%23facc15'/%3E%3Crect x='18' y='51' width='28' height='4' rx='2' fill='%2394a3b8'/%3E%3C/svg%3E" />
-  <title>電車スライダー｜満員電車・席詰めパズル</title>
+  <title>電車ジャム！｜満員電車スライドパズル</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -14,11 +14,15 @@
     <header class="game-header">
       <div class="header-top">
         <button id="btn-stage-select" class="stage-pill" type="button" title="ステージ選択">
-          <span class="stage-badge" id="stage-label">STAGE 1 / 12</span>
+          <span class="stage-badge" id="stage-label">STAGE 1 / 10</span>
           <span class="stage-chevron">▾</span>
         </button>
 
         <div class="header-actions">
+          <button id="btn-hint" class="icon-btn btn-hint" type="button" title="次の1手ヒント">
+            <span class="btn-glyph">💡</span>
+            <span class="btn-txt">ヒント</span>
+          </button>
           <button id="btn-undo" class="icon-btn" type="button" title="1手戻す">
             <span class="btn-glyph">↶</span>
             <span class="btn-txt">戻す</span>
@@ -35,12 +39,13 @@
 
       <div class="header-sub">
         <div class="stage-title-wrap">
-          <span class="stage-title" id="stage-title">まずは席を詰めよう</span>
-          <span class="star-par-hint" id="star-par-hint">★3目標: 2手</span>
+          <span class="stage-title" id="stage-title">まずはドアへスワイプ！</span>
+          <span class="star-par-hint" id="star-par-hint">★3目標: 4手以内</span>
         </div>
         <div class="moves-pill" id="moves-pill">
-          <span class="moves-label">のこり手数</span>
-          <span class="moves-count" id="moves-count">3</span>
+          <span class="moves-label">手数</span>
+          <span class="moves-count" id="moves-count">0</span>
+          <span class="remain-badge" id="remain-badge">あと3組</span>
         </div>
       </div>
     </header>
@@ -48,105 +53,44 @@
     <!-- 1行ガイドバー -->
     <div class="guide-bar" id="guide-bar" role="status" aria-live="polite">
       <span class="guide-icon" id="guide-icon">👆</span>
-      <span class="guide-text" id="guide-text">スワイプで席を詰めて2人分の隙間を作ろう！</span>
+      <span class="guide-text" id="guide-text">乗客の塊を同じ色のドアへ一気に滑らせよう！</span>
     </div>
 
-    <!-- メインゲームエリア（2.5D 電車内） -->
+    <!-- メインゲームエリア（2.5D 電車ジャム盤面） -->
     <main class="train-viewport" id="game-board">
-      <div class="train-car">
-        <!-- 電車ドア・乗降口ライン（上部） -->
-        <div class="car-end car-end-top" aria-hidden="true">
-          <div class="door-frame">
-            <div class="door-glass"></div>
-            <div class="door-glass"></div>
-          </div>
+      <div class="train-car" id="train-car">
+        <!-- 上部車両フレーム（行先LED＆ドア） -->
+        <div class="car-end car-end-top">
           <div class="destination-sign">
             <span class="sign-dot"></span>
-            <span class="sign-text" id="train-line-sign">通勤快速 ・ 東京方面</span>
+            <span class="sign-text" id="train-line-sign">山手線 ・ 快速</span>
           </div>
-          <div class="door-frame">
-            <div class="door-glass"></div>
-            <div class="door-glass"></div>
-          </div>
+          <div class="top-door-bar" id="top-door-bar"></div>
         </div>
 
-        <!-- 車両内部メイン -->
-        <div class="car-interior">
-          <!-- 左壁・窓枠・背もたれ -->
-          <div class="wall-backrest wall-left" aria-hidden="true">
-            <div class="window-strip">
-              <div class="window-pane"><div class="scenery-streak"></div></div>
-              <div class="window-pane"><div class="scenery-streak delay-1"></div></div>
-              <div class="window-pane"><div class="scenery-streak delay-2"></div></div>
-            </div>
-            <div class="backrest-pad"></div>
+        <!-- 車両内部：左壁 + 5x8メイングリッド + 右壁 -->
+        <div class="car-middle">
+          <div class="side-wall side-wall-left" id="side-wall-left"></div>
+
+          <div class="car-grid-wrap" id="car-grid-wrap">
+            <!-- 5x8 床・座席・ドア前ゾーン基盤 -->
+            <div class="floor-grid" id="floor-grid"></div>
+            <!-- 左・右ベンチの座り客レイヤー -->
+            <div class="bench-layer" id="bench-layer"></div>
+            <!-- 降車グループ塊・席待ち客・固定荷物レイヤー -->
+            <div class="block-layer" id="block-layer"></div>
+            <!-- 降車・着席アニメーション＆ヒントオーバーレイ -->
+            <div class="fx-layer" id="fx-layer"></div>
           </div>
 
-          <!-- 左座席（7マス） -->
-          <section class="seat-bench seat-left" aria-label="左側の座席">
-            <div class="armrest armrest-top" aria-hidden="true"></div>
-            <div class="seat-track" id="left-seat-track">
-              <div class="seat-slots" id="left-seat-slots"></div>
-              <div class="passenger-layer" id="left-passenger-layer"></div>
-            </div>
-            <div class="armrest armrest-bottom" aria-hidden="true"></div>
-          </section>
-
-          <!-- 中央通路（立ち客待機エリア） -->
-          <section class="aisle-area" aria-label="中央通路">
-            <div class="aisle-floor-pattern" aria-hidden="true"></div>
-
-            <!-- つり革（上部装飾） -->
-            <div class="strap-rail" aria-hidden="true">
-              <span class="strap"></span>
-              <span class="strap"></span>
-              <span class="strap"></span>
-            </div>
-
-            <div class="waiting-hud">
-              <div class="waiting-counter" id="waiting-counter">
-                <span class="waiting-label">立ち客</span>
-                <span class="waiting-num" id="waiting-num">2人</span>
-              </div>
-            </div>
-
-            <div class="aisle-queue" id="aisle-queue"></div>
-
-            <div class="aisle-status-toast" id="aisle-toast" aria-hidden="true"></div>
-          </section>
-
-          <!-- 右座席（7マス） -->
-          <section class="seat-bench seat-right" aria-label="右側の座席">
-            <div class="armrest armrest-top" aria-hidden="true"></div>
-            <div class="seat-track" id="right-seat-track">
-              <div class="seat-slots" id="right-seat-slots"></div>
-              <div class="passenger-layer" id="right-passenger-layer"></div>
-            </div>
-            <div class="armrest armrest-bottom" aria-hidden="true"></div>
-          </section>
-
-          <!-- 右壁・窓枠・背もたれ -->
-          <div class="wall-backrest wall-right" aria-hidden="true">
-            <div class="backrest-pad"></div>
-            <div class="window-strip">
-              <div class="window-pane"><div class="scenery-streak delay-1"></div></div>
-              <div class="window-pane"><div class="scenery-streak delay-2"></div></div>
-              <div class="window-pane"><div class="scenery-streak"></div></div>
-            </div>
-          </div>
+          <div class="side-wall side-wall-right" id="side-wall-right"></div>
         </div>
 
-        <!-- 電車ドア・乗降口ライン（下部） -->
-        <div class="car-end car-end-bottom" aria-hidden="true">
-          <div class="safety-line"></div>
+        <!-- 下部車両フレーム（ドア） -->
+        <div class="car-end car-end-bottom">
+          <div class="bottom-door-bar" id="bottom-door-bar"></div>
+          <div class="safety-line" aria-hidden="true"></div>
         </div>
-      </div>
-
-      <!-- 初回ドラッグヒント（Stage 1のみ未操作時に表示） -->
-      <div class="tutorial-finger" id="tutorial-finger" hidden aria-hidden="true">
-        <div class="finger-ring"></div>
-        <div class="finger-arrow">▲</div>
-        <div class="finger-hand">👆</div>
       </div>
     </main>
 
@@ -159,18 +103,18 @@
     </footer>
   </div>
 
-  <!-- 結果モーダル（ステージクリア／ゲームオーバー） -->
+  <!-- クリアモーダル -->
   <div class="modal-backdrop" id="result-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <div class="modal-confetti" id="modal-confetti" aria-hidden="true"></div>
       <div class="modal-badge" id="modal-badge">STAGE CLEAR!</div>
-      <h2 class="modal-title" id="modal-title">全員着席！</h2>
+      <h2 class="modal-title" id="modal-title">全員スッキリ降車！</h2>
       <div class="modal-stars" id="modal-stars" aria-label="評価スター">
         <span class="star" data-star="1">★</span>
         <span class="star" data-star="2">★</span>
         <span class="star" data-star="3">★</span>
       </div>
-      <p class="modal-desc" id="modal-desc">残り手数 1手でクリアしました！</p>
+      <p class="modal-desc" id="modal-desc">4手でクリアしました！</p>
       <div class="modal-actions" id="modal-actions"></div>
     </div>
   </div>
@@ -182,12 +126,12 @@
         <h2 class="modal-title" id="stage-modal-title">路線・ステージ選択</h2>
         <button id="btn-close-stages" class="close-modal-btn" type="button" aria-label="閉じる">✕</button>
       </div>
-      <div class="stage-total-stars" id="stage-total-stars">獲得スター: ★ 0 / 36</div>
+      <div class="stage-total-stars" id="stage-total-stars">獲得スター: ★ 0 / 30</div>
       <div class="stage-grid" id="stage-grid"></div>
       <div class="stage-legend">
-        <span><i class="legend-dot normal"></i>通常客：上下にスライド</span>
-        <span><i class="legend-dot fixed"></i>爆睡客：動かせない</span>
-        <span><i class="legend-dot pair"></i>2人組：連続2席に着席</span>
+        <span><i class="legend-dot exit"></i>色ブロック：同じ色のドアへ</span>
+        <span><i class="legend-dot seeker"></i>席待ち：ベンチ2席空くと着席</span>
+        <span><i class="legend-dot fixed"></i>爆睡客・荷物：動かない</span>
       </div>
     </div>
   </div>
