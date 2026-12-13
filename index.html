@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="通路の客と荷物を2048式に一斉スライド！荷物を回収・合体し、トナラー回避の座席ルールで4人揃えて降車させる満員電車パズル「電車ジャム！」" />
+  <meta name="description" content="乗客も荷物も座席も2048式に一斉スライド！4ターンで黒化する色つき荷物を回収・合体し、トナラー回避＆4人ベンチ降車でハイスコアを目指すエンドレス電車パズル！" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231867c0'/%3E%3Crect x='14' y='12' width='36' height='36' rx='8' fill='%23e3e9f1'/%3E%3Crect x='19' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Crect x='34' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Ccircle cx='22' cy='40' r='3' fill='%23facc15'/%3E%3Ccircle cx='42' cy='40' r='3' fill='%23facc15'/%3E%3Crect x='18' y='51' width='28' height='4' rx='2' fill='%2394a3b8'/%3E%3C/svg%3E" />
-  <title>電車ジャム！｜2048×席詰めスライドパズル</title>
+  <title>電車2048エンドレス！｜満員電車スライドパズル</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -13,15 +13,14 @@
     <!-- ヘッダーエリア -->
     <header class="game-header">
       <div class="header-top">
-        <button id="btn-stage-select" class="stage-pill" type="button" title="ステージ選択">
-          <span class="stage-badge" id="stage-label">STAGE 1 / 10</span>
-          <span class="stage-chevron">▾</span>
-        </button>
+        <div class="station-pill" id="station-pill">
+          <span class="station-tag" id="station-tag">ST.1 渋谷</span>
+          <span class="station-next" id="station-next">次駅まで 5手</span>
+        </div>
 
         <div class="header-actions">
-          <button id="btn-hint" class="icon-btn btn-hint" type="button" title="次の1手ヒント">
-            <span class="btn-glyph">💡</span>
-            <span class="btn-txt">ヒント</span>
+          <button id="btn-help" class="icon-btn icon-only" type="button" title="遊び方・ルール" aria-label="遊び方">
+            <span>❓</span>
           </button>
           <button id="btn-undo" class="icon-btn" type="button" title="1手戻す">
             <span class="btn-glyph">↶</span>
@@ -38,14 +37,20 @@
       </div>
 
       <div class="header-sub">
-        <div class="stage-title-wrap">
-          <span class="stage-title" id="stage-title">まずは全体スライド＆4人降車！</span>
-          <span class="star-par-hint" id="star-par-hint">★3目標: 3手以内</span>
+        <div class="score-box">
+          <div class="score-item">
+            <span class="score-label">SCORE</span>
+            <span class="score-val" id="score-val">0</span>
+          </div>
+          <div class="score-item is-best">
+            <span class="score-label">BEST</span>
+            <span class="score-val" id="best-val">0</span>
+          </div>
         </div>
-        <div class="moves-pill" id="moves-pill">
-          <span class="moves-label">手数</span>
-          <span class="moves-count" id="moves-count">0</span>
-          <span class="remain-badge" id="remain-badge">あと5人</span>
+
+        <div class="stats-pills">
+          <span class="stat-chip" id="exited-chip">🚃 降車 0</span>
+          <span class="stat-chip is-lost" id="lost-chip">🔒 忘れ物 0</span>
         </div>
       </div>
     </header>
@@ -53,7 +58,7 @@
     <!-- 1行ガイドバー -->
     <div class="guide-bar" id="guide-bar" role="status" aria-live="polite">
       <span class="guide-icon" id="guide-icon">👆</span>
-      <span class="guide-text" id="guide-text">通路スワイプで全員スライド！同色4人並ぶとベンチから降りるよ</span>
+      <span class="guide-text" id="guide-text">上下左右スワイプで全員スライド！同色ドアか4人ベンチで降車</span>
     </div>
 
     <!-- メインゲームエリア（5x6 2.5D電車） -->
@@ -63,7 +68,7 @@
         <div class="car-end car-end-top">
           <div class="destination-sign">
             <span class="sign-dot"></span>
-            <span class="sign-text" id="train-line-sign">山手線 ・ 快速</span>
+            <span class="sign-text" id="train-line-sign">エンドレス運行中 ・ 渋谷発</span>
           </div>
           <div class="top-door-bar" id="top-door-bar"></div>
         </div>
@@ -83,7 +88,7 @@
             <div class="bench-layer" id="bench-layer"></div>
             <!-- 通路の客＆荷物レイヤー -->
             <div class="piece-layer" id="piece-layer"></div>
-            <!-- アニメーション・ヒント矢印・吹き出しレイヤー -->
+            <!-- アニメーション・吹き出しレイヤー -->
             <div class="fx-layer" id="fx-layer"></div>
           </div>
 
@@ -111,36 +116,37 @@
     </footer>
   </div>
 
-  <!-- クリアモーダル -->
+  <!-- リザルト（満員ゲームオーバー）モーダル -->
   <div class="modal-backdrop" id="result-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
-      <div class="modal-confetti" id="modal-confetti" aria-hidden="true"></div>
-      <div class="modal-badge" id="modal-badge">STAGE CLEAR!</div>
-      <h2 class="modal-title" id="modal-title">発車オーライ！</h2>
-      <div class="modal-stars" id="modal-stars" aria-label="評価スター">
+      <div class="modal-badge" id="modal-badge">RUN COMPLETE</div>
+      <h2 class="modal-title" id="modal-title">満員ストップ！</h2>
+      <div class="modal-stars" id="modal-stars" aria-label="忘れ物評価">
         <span class="star" data-star="1">★</span>
         <span class="star" data-star="2">★</span>
         <span class="star" data-star="3">★</span>
       </div>
-      <p class="modal-desc" id="modal-desc">3手でクリアしました！</p>
+      <div class="result-score-big" id="result-score-big">0 pts</div>
+      <p class="modal-desc" id="modal-desc">到達：ST.1 / 降車 0人 / 忘れ物 0個</p>
       <div class="modal-actions" id="modal-actions"></div>
     </div>
   </div>
 
-  <!-- ステージ選択モーダル -->
-  <div class="modal-backdrop" id="stage-modal" hidden role="dialog" aria-modal="true" aria-labelledby="stage-modal-title">
-    <div class="modal-card modal-stage-select">
+  <!-- ルール説明モーダル -->
+  <div class="modal-backdrop" id="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card modal-help">
       <div class="stage-modal-header">
-        <h2 class="modal-title" id="stage-modal-title">路線・ステージ選択</h2>
-        <button id="btn-close-stages" class="close-modal-btn" type="button" aria-label="閉じる">✕</button>
+        <h2 class="modal-title" id="help-modal-title">電車2048 遊び方</h2>
+        <button id="btn-close-help" class="close-modal-btn" type="button" aria-label="閉じる">✕</button>
       </div>
-      <div class="stage-total-stars" id="stage-total-stars">獲得スター: ★ 0 / 30</div>
-      <div class="stage-grid" id="stage-grid"></div>
-      <div class="stage-legend">
-        <span><i class="legend-dot pax"></i>客：ドアか同色4人席で降車</span>
-        <span><i class="legend-dot bag"></i>色荷物：同色と合体＆客が回収</span>
-        <span><i class="legend-dot black"></i>黒荷物：合体できる壁</span>
-      </div>
+      <ul class="help-list">
+        <li><b>👆 上下左右スワイプ</b>：通路の全員と荷物が端まで一斉スライド！（<b>上下</b>はベンチの人も一緒に滑ります）</li>
+        <li><b>🚪 ドア降車</b>：同じ色のドアへ滑ると降車（+100pt〜）。</li>
+        <li><b>💺 トナラー回避着席</b>：横スワイプでベンチに入る時、<b>同じ色の隣</b>か<b>他色と1席以上空いた席</b>にだけ座ります。同色が<b>4人並ぶと一斉降車</b>（+400pt＋黒荷物1個掃除！）</li>
+        <li><b>🪑 立ち上がり</b>：座っている人をタップ（または通路側へ引く）と1ターン使って通路に出られます。</li>
+        <li><b>🧳 色荷物（⏳4）</b>：同色の客で回収、同色荷物で合体＆4ターンへ延命。放置すると<b>黒い荷物🔒</b>に変化！</li>
+        <li><b>🔒 黒い荷物</b>：客は回収できない壁。黒同士で<b>×3合体</b>するかベンチ4人降車で消せます！</li>
+      </ul>
     </div>
   </div>
 
