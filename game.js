@@ -2,8 +2,8 @@
   'use strict';
 
   const COLS = 5;
-  const ROWS = 8;
-  const STORAGE_KEY = 'densha_jam_save_v2';
+  const ROWS = 6;
+  const STORAGE_KEY = 'densha_jam_v3_save';
 
   const COLOR_LABELS = {
     red: '赤',
@@ -13,248 +13,220 @@
   };
 
   /**
-   * 全10ステージ（Python BFSソルバーで可解性・最短手数検証済み）
-   * - doors: { id, edge: 'top'|'bottom'|'left'|'right', positions: number[], color }
-   * - leftBench / rightBench: { rows: number[], values: (0|1|2)[] }
-   * - blocks: { id, kind: 'exit'|'seeker'|'obstacle', color, cells: [dc,dr][], pos: [c,r] }
+   * 全10ステージ（Python BFS/A* ソルバーで可解性・最短手数検証済み）
+   * - doors: { edge: 'top'|'bottom', col: 1|2|3, color }
+   * - leftBench / rightBench: 6要素配列 (null | 'fixed' | 'red'|'blue'|'green'|'yellow')
+   * - pieces: { kind: 'P'|'B'|'K', color, pos: [col, row], count/bags }
    */
   const STAGES = [
     {
       stage: 1,
-      title: 'まずはドアへスワイプ！',
+      title: 'まずは全体スライド＆4人降車！',
       line: '山手線 ・ 快速',
-      parMoves: 4,
+      parMoves: 3,
       guideIcon: '👆',
-      guide: '色グループを同じ色のドアへ一気に滑らせよう！',
-      doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'bottom', positions: [2, 3], color: 'blue' },
-        { id: 'd3', edge: 'right', positions: [0], color: 'green' },
-      ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 1, 1, 1, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 1, 1, 1, 1] },
-      blocks: [
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [0, 1]], pos: [1, 2] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [1, 0]], pos: [2, 4] },
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [1, 0]], pos: [1, 5] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 3] },
+      guide: '通路スワイプで全員スライド！同色4人並ぶとベンチから降りるよ',
+      doors: [{ edge: 'top', col: 2, color: 'red' }],
+      leftBench: ['blue', 'blue', null, 'blue', null, null],
+      rightBench: [null, null, null, null, null, null],
+      pieces: [
+        { kind: 'P', color: 'red', pos: [2, 3] },
+        { kind: 'P', color: 'blue', pos: [1, 1] },
       ],
     },
     {
       stage: 2,
-      title: '席を詰めて道を開けよう！',
+      title: '色つき荷物を回収しよう！',
       line: '中央線 ・ 快速',
-      parMoves: 3,
-      guideIcon: '🪑',
-      guide: '左の座席を詰めて2席空けると、黄色の立ち客が座るよ！',
+      parMoves: 4,
+      guideIcon: '🧳',
+      guide: '同じ色の荷物を回収するまでドアから降りられないぞ！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'bottom', positions: [2, 3], color: 'blue' },
+        { edge: 'top', col: 3, color: 'red' },
+        { edge: 'bottom', col: 1, color: 'blue' },
       ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 0, 1, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 1, 1, 1, 1] },
-      blocks: [
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [2, 1] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [0, 1]], pos: [2, 3] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0]], pos: [1, 5] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 1] },
-        { id: 'O2', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 1] },
+      leftBench: ['fixed', null, 'fixed', null, 'fixed', null],
+      rightBench: ['fixed', null, 'fixed', null, 'fixed', null],
+      pieces: [
+        { kind: 'P', color: 'red', pos: [1, 2] },
+        { kind: 'B', color: 'red', pos: [3, 2], count: 1 },
+        { kind: 'B', color: 'blue', pos: [1, 4], count: 1 },
+        { kind: 'P', color: 'blue', pos: [3, 4] },
       ],
     },
     {
       stage: 3,
-      title: '爆睡客を避けて座らせよう',
+      title: 'トナラー回避！空席を空けろ',
       line: '京浜東北線 ・ 各駅',
       parMoves: 4,
-      guideIcon: '💤',
-      guide: '左は爆睡客が邪魔！右のベンチを詰めて空席を作ろう',
+      guideIcon: '🙅',
+      guide: 'ベンチは「同色の隣」か「他人と1席以上空いた席」にしか座らないよ！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'right', positions: [0], color: 'blue' },
-        { id: 'd3', edge: 'bottom', positions: [1, 2], color: 'green' },
+        { edge: 'top', col: 1, color: 'red' },
+        { edge: 'top', col: 2, color: 'red' },
       ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 2, 1, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 0, 1, 0, 1] },
-      blocks: [
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [2, 2] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [0, 1]], pos: [2, 3] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0]], pos: [1, 0] },
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [1, 0]], pos: [1, 5] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 2] },
-        { id: 'O2', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 2] },
+      leftBench: ['fixed', null, 'green', 'green', null, 'green'],
+      rightBench: ['fixed', null, 'fixed', null, 'fixed', null],
+      pieces: [
+        { kind: 'P', color: 'green', pos: [2, 2] },
+        { kind: 'P', color: 'red', pos: [1, 4] },
+        { kind: 'B', color: 'red', pos: [3, 4], count: 1 },
       ],
     },
     {
       stage: 4,
-      title: '大きな4人組を運べ！',
+      title: '同色荷物を合体圧縮！',
       line: '東海道線 ・ 通勤快速',
-      parMoves: 4,
-      guideIcon: '👥',
-      guide: 'ベンチはまとめて玉突きスライドできるよ！',
+      parMoves: 5,
+      guideIcon: '✨',
+      guide: '同じ色の荷物同士をぶつけて合体させ、まとめて回収しよう！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'right', positions: [0], color: 'blue' },
-        { id: 'd3', edge: 'bottom', positions: [2, 3], color: 'yellow' },
+        { edge: 'top', col: 3, color: 'red' },
+        { edge: 'bottom', col: 1, color: 'blue' },
+        { edge: 'bottom', col: 3, color: 'blue' },
       ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [0, 1, 0, 1, 1, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 1, 1, 1, 1] },
-      blocks: [
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [1, 0], [0, 1], [1, 1]], pos: [1, 4] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0]], pos: [1, 2] },
-        { id: 'Y1', kind: 'exit', color: 'yellow', cells: [[0, 0], [0, 1]], pos: [3, 2] },
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [1, 1] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 1] },
+      leftBench: ['fixed', null, 'fixed', null, 'fixed', null],
+      rightBench: ['fixed', null, 'fixed', null, 'fixed', null],
+      pieces: [
+        { kind: 'B', color: 'red', pos: [1, 1], count: 1 },
+        { kind: 'B', color: 'red', pos: [3, 1], count: 1 },
+        { kind: 'P', color: 'red', pos: [2, 2] },
+        { kind: 'B', color: 'blue', pos: [1, 4], count: 1 },
+        { kind: 'B', color: 'blue', pos: [3, 4], count: 1 },
+        { kind: 'P', color: 'blue', pos: [2, 3] },
       ],
     },
     {
       stage: 5,
-      title: '2人組の席待ち登場！',
+      title: '黒い荷物でピタッと止めろ！',
       line: '東横線 ・ 特急',
       parMoves: 4,
-      guideIcon: '💞',
-      guide: '2人組の席待ちは連続2席が空くとまとめて座るぞ！',
-      doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'bottom', positions: [1, 2], color: 'green' },
-        { id: 'd3', edge: 'right', positions: [7], color: 'blue' },
-      ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 1, 2, 1, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 1, 0, 1] },
-      blocks: [
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0], [1, 0]], pos: [1, 2] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [0, 1]], pos: [3, 2] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0]], pos: [1, 4] },
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [0, 1]], pos: [2, 5] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 1] },
-        { id: 'O2', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 6] },
+      guideIcon: '⬛',
+      guide: '黒い荷物は黒同士で合体できるが回収不可！壁として使おう',
+      doors: [{ edge: 'top', col: 2, color: 'red' }],
+      leftBench: ['green', 'green', null, 'green', null, null],
+      rightBench: [null, null, null, null, null, null],
+      pieces: [
+        { kind: 'K', color: 'black', pos: [1, 1], count: 1 },
+        { kind: 'K', color: 'black', pos: [1, 4], count: 1 },
+        { kind: 'P', color: 'green', pos: [2, 2] },
+        { kind: 'P', color: 'red', pos: [3, 3] },
+        { kind: 'B', color: 'red', pos: [2, 5], count: 1 },
       ],
     },
     {
       stage: 6,
-      title: 'L字グループの大脱出',
+      title: '席を詰めて仲間を隣に呼ぼう',
       line: '総武線 ・ 快速',
-      parMoves: 4,
-      guideIcon: '🧩',
-      guide: 'L字型は隙間をすり抜けてスイスイ滑れるよ！',
-      doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'green' },
-        { id: 'd2', edge: 'right', positions: [0], color: 'yellow' },
-        { id: 'd3', edge: 'bottom', positions: [2, 3], color: 'red' },
-      ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 0, 2, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 1, 1, 1, 1, 1] },
-      blocks: [
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [0, 1], [1, 1]], pos: [2, 4] },
-        { id: 'Y1', kind: 'exit', color: 'yellow', cells: [[0, 0], [1, 0]], pos: [1, 2] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [0, 1]], pos: [1, 3] },
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [2, 1] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 1] },
+      parMoves: 6,
+      guideIcon: '🪑',
+      guide: 'ベンチを上下に詰めて、仲間が座れる隣席を空けよう！',
+      doors: [{ edge: 'top', col: 1, color: 'blue' }],
+      leftBench: ['yellow', null, 'yellow', null, 'yellow', null],
+      rightBench: ['blue', null, 'blue', 'blue', null, 'fixed'],
+      pieces: [
+        { kind: 'P', color: 'yellow', pos: [1, 2] },
+        { kind: 'B', color: 'yellow', pos: [2, 2], count: 1 },
+        { kind: 'P', color: 'blue', pos: [2, 4] },
+        { kind: 'K', color: 'black', pos: [3, 4], count: 1 },
       ],
     },
     {
       stage: 7,
-      title: '中央ドア登場！4色ラッシュ',
+      title: '左右ベンチの二刀流！',
       line: '埼京線 ・ 通勤快速',
-      parMoves: 5,
-      guideIcon: '🚪',
-      guide: 'ベンチの真ん中にもドアが！緑を左へ一気に逃がそう',
+      parMoves: 8,
+      guideIcon: '🚃',
+      guide: '左ベンチで赤4人、右ベンチで緑4人を揃えて一気に降車！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'bottom', positions: [1, 2], color: 'blue' },
-        { id: 'd3', edge: 'left', positions: [3, 4], color: 'green' },
-        { id: 'd4', edge: 'bottom', positions: [3, 4], color: 'yellow' },
+        { edge: 'top', col: 2, color: 'red' },
+        { edge: 'bottom', col: 2, color: 'green' },
       ],
-      leftBench: { rows: [1, 2, 5, 6], values: [1, 0, 1, 0] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 0, 1, 1] },
-      blocks: [
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [1, 0]], pos: [2, 4] },
-        { id: 'Y1', kind: 'exit', color: 'yellow', cells: [[0, 0], [0, 1]], pos: [3, 1] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [0, 1]], pos: [1, 4] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0]], pos: [1, 2] },
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [1, 3] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 1] },
-        { id: 'O2', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 6] },
+      leftBench: ['red', 'red', null, 'red', null, null],
+      rightBench: ['green', null, 'green', 'green', null, null],
+      pieces: [
+        { kind: 'P', color: 'red', pos: [1, 1] },
+        { kind: 'B', color: 'red', pos: [2, 2], count: 1 },
+        { kind: 'P', color: 'green', pos: [3, 3] },
+        { kind: 'B', color: 'green', pos: [2, 4], count: 1 },
+        { kind: 'K', color: 'black', pos: [1, 4], count: 1 },
       ],
     },
     {
       stage: 8,
-      title: 'ダブル着席コンボ！',
+      title: '荷物圧縮＆ベンチ4人消し！',
       line: '阪急線 ・ 特急',
       parMoves: 5,
-      guideIcon: '✨',
-      guide: '左右両方のベンチを動かして通路をスッキリさせよう！',
+      guideIcon: '💼',
+      guide: 'ドアのない黄客はベンチに4人並べて降ろすしかないぞ！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'right', positions: [0], color: 'blue' },
-        { id: 'd3', edge: 'bottom', positions: [1, 2], color: 'yellow' },
-        { id: 'd4', edge: 'left', positions: [7], color: 'green' },
+        { edge: 'top', col: 1, color: 'blue' },
+        { edge: 'bottom', col: 3, color: 'blue' },
       ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 1, 0, 1] },
-      rightBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 0, 1, 2] },
-      blocks: [
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [2, 1] },
-        { id: 'S2', kind: 'seeker', color: 'seeker', cells: [[0, 0], [1, 0]], pos: [1, 4] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [0, 1]], pos: [2, 2] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0]], pos: [1, 0] },
-        { id: 'Y1', kind: 'exit', color: 'yellow', cells: [[0, 0], [0, 1]], pos: [3, 2] },
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [1, 0]], pos: [1, 6] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 1] },
-        { id: 'O2', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 1] },
+      leftBench: ['yellow', 'yellow', null, 'yellow', null, null],
+      rightBench: ['fixed', null, 'fixed', null, 'fixed', null],
+      pieces: [
+        { kind: 'B', color: 'blue', pos: [1, 0], count: 1 },
+        { kind: 'B', color: 'blue', pos: [3, 0], count: 1 },
+        { kind: 'P', color: 'blue', pos: [2, 1] },
+        { kind: 'P', color: 'yellow', pos: [2, 2] },
+        { kind: 'B', color: 'yellow', pos: [3, 3], count: 1 },
+        { kind: 'K', color: 'black', pos: [2, 5], count: 1 },
+        { kind: 'K', color: 'black', pos: [3, 5], count: 1 },
       ],
     },
     {
       stage: 9,
-      title: 'ラッシュアワー大混雑',
+      title: '満員急行！黒荷物クラッシュ',
       line: '東西線 ・ 快速',
       parMoves: 5,
-      guideIcon: '🚃',
-      guide: '大きいグループから先に捌くと一気に広がるよ！',
+      guideIcon: '⚡',
+      guide: '爆睡客の間でうまく同色4人コンボを決めよう！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'blue' },
-        { id: 'd2', edge: 'right', positions: [3, 4], color: 'red' },
-        { id: 'd3', edge: 'bottom', positions: [1, 2], color: 'green' },
-        { id: 'd4', edge: 'right', positions: [7], color: 'yellow' },
+        { edge: 'top', col: 2, color: 'blue' },
+        { edge: 'bottom', col: 3, color: 'red' },
       ],
-      leftBench: { rows: [1, 2, 3, 4, 5, 6], values: [1, 0, 1, 0, 1, 1] },
-      rightBench: { rows: [1, 2, 5, 6], values: [1, 0, 1, 0] },
-      blocks: [
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [1, 0], [0, 1], [1, 1]], pos: [1, 4] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [1, 0], [1, 1]], pos: [1, 1] },
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [0, 1]], pos: [3, 1] },
-        { id: 'Y1', kind: 'exit', color: 'yellow', cells: [[0, 0], [1, 0]], pos: [1, 6] },
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [3, 4] },
-        { id: 'O1', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [1, 3] },
-        { id: 'O2', kind: 'obstacle', color: 'obstacle', cells: [[0, 0]], pos: [3, 6] },
+      leftBench: ['fixed', 'green', null, 'green', 'green', null],
+      rightBench: ['red', 'red', null, 'red', null, 'fixed'],
+      pieces: [
+        { kind: 'P', color: 'red', pos: [1, 1] },
+        { kind: 'B', color: 'red', pos: [2, 1], count: 1 },
+        { kind: 'P', color: 'green', pos: [2, 2] },
+        { kind: 'B', color: 'green', pos: [3, 2], count: 1 },
+        { kind: 'P', color: 'blue', pos: [1, 4] },
+        { kind: 'K', color: 'black', pos: [3, 4], count: 1 },
+        { kind: 'K', color: 'black', pos: [2, 5], count: 1 },
       ],
     },
     {
       stage: 10,
-      title: '最終駅・全ドア開放！',
+      title: '最終急行・全員降車フィナーレ！',
       line: '特急 ・ 最終便',
-      parMoves: 8,
+      parMoves: 9,
       guideIcon: '🎉',
-      guide: '5グループを順番に捌いて全員スッキリ降ろそう！',
+      guide: '全4色が入り乱れる総仕上げ！荷物回収＆ベンチ消しで全員降車だ！',
       doors: [
-        { id: 'd1', edge: 'top', positions: [1, 2], color: 'red' },
-        { id: 'd2', edge: 'bottom', positions: [2, 3], color: 'blue' },
-        { id: 'd3', edge: 'left', positions: [5, 6], color: 'green' },
-        { id: 'd4', edge: 'right', positions: [1, 2], color: 'yellow' },
+        { edge: 'top', col: 2, color: 'red' },
+        { edge: 'bottom', col: 2, color: 'yellow' },
       ],
-      leftBench: { rows: [1, 2, 3, 4], values: [1, 0, 1, 0] },
-      rightBench: { rows: [3, 4, 5, 6], values: [1, 0, 1, 0] },
-      blocks: [
-        { id: 'Y1', kind: 'exit', color: 'yellow', cells: [[0, 0], [1, 0]], pos: [2, 0] },
-        { id: 'B1', kind: 'exit', color: 'blue', cells: [[0, 0], [0, 1]], pos: [1, 1] },
-        { id: 'S1', kind: 'seeker', color: 'seeker', cells: [[0, 0]], pos: [2, 2] },
-        { id: 'G1', kind: 'exit', color: 'green', cells: [[0, 0], [0, 1], [1, 1]], pos: [1, 3] },
-        { id: 'R1', kind: 'exit', color: 'red', cells: [[0, 0], [1, 0]], pos: [1, 5] },
-        { id: 'R2', kind: 'exit', color: 'red', cells: [[0, 0], [1, 0]], pos: [2, 6] },
-        { id: 'S2', kind: 'seeker', color: 'seeker', cells: [[0, 0], [1, 0]], pos: [1, 7] },
+      leftBench: ['blue', 'blue', null, 'blue', null, 'fixed'],
+      rightBench: ['green', null, 'green', 'green', null, null],
+      pieces: [
+        { kind: 'B', color: 'red', pos: [1, 0], count: 1 },
+        { kind: 'B', color: 'red', pos: [3, 0], count: 1 },
+        { kind: 'P', color: 'red', pos: [2, 1] },
+        { kind: 'P', color: 'blue', pos: [1, 2] },
+        { kind: 'B', color: 'blue', pos: [2, 2], count: 1 },
+        { kind: 'P', color: 'green', pos: [3, 3] },
+        { kind: 'B', color: 'green', pos: [1, 4], count: 1 },
+        { kind: 'K', color: 'black', pos: [2, 4], count: 1 },
+        { kind: 'K', color: 'black', pos: [3, 5], count: 1 },
+        { kind: 'P', color: 'yellow', pos: [1, 5] },
       ],
     },
   ];
 
-  // DOM参照
+  // DOM 参照
   const els = {
     stageLabel: document.getElementById('stage-label'),
     stageTitle: document.getElementById('stage-title'),
@@ -269,12 +241,10 @@
     trainCar: document.getElementById('train-car'),
     topDoorBar: document.getElementById('top-door-bar'),
     bottomDoorBar: document.getElementById('bottom-door-bar'),
-    sideWallLeft: document.getElementById('side-wall-left'),
-    sideWallRight: document.getElementById('side-wall-right'),
     carGridWrap: document.getElementById('car-grid-wrap'),
     floorGrid: document.getElementById('floor-grid'),
     benchLayer: document.getElementById('bench-layer'),
-    blockLayer: document.getElementById('block-layer'),
+    pieceLayer: document.getElementById('piece-layer'),
     fxLayer: document.getElementById('fx-layer'),
     btnHint: document.getElementById('btn-hint'),
     btnUndo: document.getElementById('btn-undo'),
@@ -300,7 +270,6 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
-      this.lastTickAt = 0;
     }
 
     init() {
@@ -332,37 +301,35 @@
       osc.stop(now + dur + 0.02);
     }
 
-    glideTick() {
-      const now = performance.now();
-      if (now - this.lastTickAt < 55) return;
-      this.lastTickAt = now;
-      this.tone(360, 440, 0.04, 'sine', 0.045);
+    whoosh() {
+      this.tone(200, 340, 0.11, 'triangle', 0.075);
     }
 
     bump() {
-      this.tone(130, 82, 0.09, 'triangle', 0.1);
+      this.tone(130, 82, 0.09, 'triangle', 0.09);
     }
 
-    slide() {
-      this.tone(240, 380, 0.11, 'triangle', 0.08);
+    merge() {
+      this.tone(440, 660, 0.12, 'sine', 0.09);
     }
 
     seat() {
-      this.tone(523.25, 659.25, 0.15, 'sine', 0.1);
-      this.tone(783.99, 783.99, 0.13, 'triangle', 0.06, 0.05);
+      this.tone(523.25, 659.25, 0.14, 'sine', 0.09);
     }
 
-    exitDash(count) {
-      const notes = [523.25, 587.33, 659.25, 783.99, 880.0];
-      for (let i = 0; i < count; i++) {
-        const f = notes[Math.min(i, notes.length - 1)];
-        this.tone(f, f * 1.15, 0.12, 'sine', 0.1, i * 0.07);
-      }
+    exitDoor() {
+      this.tone(587.33, 880.0, 0.14, 'sine', 0.1);
+    }
+
+    benchClear4() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this.tone(f, f * 1.05, 0.15, 'sine', 0.1, i * 0.06);
+      });
     }
 
     clear() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        this.tone(f, f, 0.24, 'triangle', 0.11, idx * 0.09);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this.tone(f, f, 0.24, 'triangle', 0.11, i * 0.09);
       });
     }
 
@@ -376,14 +343,14 @@
   // ================= 状態管理 =================
   const save = loadSave();
   let currentStageIdx = Math.min(save.lastStageIdx || 0, STAGES.length - 1);
-  let cellSize = 54;
+  let cellSize = 58;
   let state = null;
   let undoStack = [];
   let isAnimating = false;
   let stageEnded = false;
   let nextUid = 1;
   let guideTimer = null;
-  let activeDrag = null;
+  let activePointer = null;
   let hintTarget = null;
 
   function loadSave() {
@@ -416,224 +383,315 @@
   }
 
   function cloneState(src) {
-    const cloneBench = (b) => {
-      const out = {};
-      for (const r of Object.keys(b)) {
-        out[r] = b[r] ? { ...b[r] } : null;
-      }
-      return out;
-    };
     return {
-      leftBench: cloneBench(src.leftBench),
-      rightBench: cloneBench(src.rightBench),
-      blocks: src.blocks.map((blk) => ({
-        ...blk,
-        cells: blk.cells.map(([dc, dr]) => [dc, dr]),
-        pos: [blk.pos[0], blk.pos[1]],
-      })),
+      leftBench: src.leftBench.map((c) => (c ? { ...c } : null)),
+      rightBench: src.rightBench.map((c) => (c ? { ...c } : null)),
+      pieces: src.pieces.map((p) => ({ ...p, pos: [p.pos[0], p.pos[1]] })),
       moves: src.moves,
     };
   }
 
   function buildStageState(cfg) {
-    const buildBench = (benchSpec, sideSeed) => {
-      const map = {};
-      benchSpec.rows.forEach((r, idx) => {
-        const val = benchSpec.values[idx];
-        if (val === 0) {
-          map[r] = null;
-        } else {
-          map[r] = {
-            id: `bp_${nextUid++}`,
-            kind: val === 2 ? 'fixed' : 'seated',
-            variant: (idx * 3 + sideSeed) % 6,
-            justSeated: false,
-          };
-        }
+    const mkBench = (arr) =>
+      arr.map((v) => {
+        if (!v) return null;
+        return {
+          id: `bp_${nextUid++}`,
+          kind: v === 'fixed' ? 'fixed' : 'seated',
+          color: v === 'fixed' ? 'fixed' : v,
+        };
       });
-      return map;
-    };
 
     return {
-      leftBench: buildBench(cfg.leftBench, 0),
-      rightBench: buildBench(cfg.rightBench, 2),
-      blocks: cfg.blocks.map((blk, i) => ({
-        id: blk.id,
-        kind: blk.kind,
-        color: blk.color,
-        cells: blk.cells.map(([dc, dr]) => [dc, dr]),
-        pos: [blk.pos[0], blk.pos[1]],
-        variant: i % 6,
+      leftBench: mkBench(cfg.leftBench),
+      rightBench: mkBench(cfg.rightBench),
+      pieces: cfg.pieces.map((p) => ({
+        id: `pc_${nextUid++}`,
+        kind: p.kind,
+        color: p.color,
+        pos: [p.pos[0], p.pos[1]],
+        bags: p.bags || 0,
+        count: p.count || 1,
+        justPopped: false,
       })),
       moves: 0,
     };
   }
 
-  // ================= 盤面ジオメトリ＆判定 =================
-  function getSeatRows(side) {
-    const cfg = STAGES[currentStageIdx];
-    return side === 'left' ? cfg.leftBench.rows : cfg.rightBench.rows;
+  // ================= コアルール（着席マナー＆4人連結降車） =================
+  function checkSeatAllowed(benchArr, row, color) {
+    if (benchArr[row] !== null) return { ok: false, reason: 'occupied' };
+    const hasSame = benchArr.some((c) => c && c.kind === 'seated' && c.color === color);
+    const prev = row > 0 ? benchArr[row - 1] : null;
+    const next = row < ROWS - 1 ? benchArr[row + 1] : null;
+
+    if (hasSame) {
+      const adjSame =
+        (prev && prev.kind === 'seated' && prev.color === color) ||
+        (next && next.kind === 'seated' && next.color === color);
+      return adjSame ? { ok: true } : { ok: false, reason: 'need_same_neighbor' };
+    }
+
+    // 同色がいない場合は両隣とも空席（または端）でないと座らない
+    if (prev !== null || next !== null) {
+      return { ok: false, reason: 'stranger_buffer' };
+    }
+    return { ok: true };
   }
 
-  function getSeatCellsSet() {
-    const cfg = STAGES[currentStageIdx];
-    const set = new Set();
-    cfg.leftBench.rows.forEach((r) => set.add(`0,${r}`));
-    cfg.rightBench.rows.forEach((r) => set.add(`4,${r}`));
-    return set;
+  function findFourInRow(benchArr) {
+    const indices = [];
+    let i = 0;
+    while (i < benchArr.length) {
+      const cell = benchArr[i];
+      if (cell && cell.kind === 'seated') {
+        let j = i;
+        while (j < benchArr.length && benchArr[j]?.kind === 'seated' && benchArr[j].color === cell.color) {
+          j++;
+        }
+        if (j - i >= 4) {
+          for (let k = i; k < j; k++) indices.push(k);
+        }
+        i = j;
+      } else {
+        i++;
+      }
+    }
+    return indices;
   }
 
-  function getDoorMap() {
+  function hasColoredLuggageOnFloor(pieces, color) {
+    return pieces.some((p) => p.kind === 'B' && p.color === color);
+  }
+
+  function getDoorsMap() {
     const cfg = STAGES[currentStageIdx];
     const map = new Map();
     for (const d of cfg.doors) {
-      for (const p of d.positions) {
-        let key = '';
-        if (d.edge === 'left') key = `0,${p}`;
-        else if (d.edge === 'right') key = `4,${p}`;
-        else if (d.edge === 'top') key = `${p},0`;
-        else key = `${p},7`;
-        if (!map.has(key)) map.set(key, []);
-        map.get(key).push(d);
-      }
+      const r = d.edge === 'top' ? 0 : ROWS - 1;
+      const key = `${d.col},${r},${d.edge}`;
+      map.set(key, d);
     }
     return map;
   }
 
-  function canPlaceBlock(block, nx, ny, allBlocks = state.blocks) {
-    const seatCells = getSeatCellsSet();
-    const occupied = new Set(seatCells);
-    for (const ob of allBlocks) {
-      if (ob.id === block.id) continue;
-      for (const [dc, dr] of ob.cells) {
-        occupied.add(`${ob.pos[0] + dc},${ob.pos[1] + dr}`);
+  // ================= 2048全体スライド（純粋シミュレーション） =================
+  function simulateFloorSlide(srcState, dx, dy) {
+    const s = cloneState(srcState);
+    const doorsMap = getDoorsMap();
+    const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    for (const p of s.pieces) {
+      grid[p.pos[1]][p.pos[0]] = p;
+    }
+
+    const xs = dx > 0 ? [3, 2, 1] : [1, 2, 3];
+    const ys = dy > 0 ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+    const order = [];
+    if (dy !== 0) {
+      for (const y of ys) for (const x of xs) order.push([x, y]);
+    } else {
+      for (const x of xs) for (const y of ys) order.push([x, y]);
+    }
+
+    const mergedAt = new Set();
+    const events = [];
+    let movedAny = false;
+
+    for (const [sx, sy] of order) {
+      const piece = grid[sy][sx];
+      if (!piece) continue;
+      let cx = sx;
+      let cy = sy;
+
+      while (true) {
+        // 1. ドア出口判定（上スライドでrow 0 / 下スライドでrow 5）
+        if (piece.kind === 'P') {
+          if (dy === -1 && cy === 0) {
+            const door = doorsMap.get(`${cx},0,top`);
+            if (door && door.color === piece.color) {
+              if (!hasColoredLuggageOnFloor(s.pieces, piece.color)) {
+                grid[cy][cx] = null;
+                s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                events.push({ type: 'exit', piece, door, col: cx, row: cy });
+                movedAny = true;
+                break;
+              } else {
+                events.push({ type: 'forgot_bag', piece, door, col: cx, row: cy });
+                break;
+              }
+            }
+          }
+          if (dy === 1 && cy === ROWS - 1) {
+            const door = doorsMap.get(`${cx},${ROWS - 1},bottom`);
+            if (door && door.color === piece.color) {
+              if (!hasColoredLuggageOnFloor(s.pieces, piece.color)) {
+                grid[cy][cx] = null;
+                s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                events.push({ type: 'exit', piece, door, col: cx, row: cy });
+                movedAny = true;
+                break;
+              } else {
+                events.push({ type: 'forgot_bag', piece, door, col: cx, row: cy });
+                break;
+              }
+            }
+          }
+        }
+
+        const nx = cx + dx;
+        const ny = cy + dy;
+
+        // 2. 通路端（上下壁 or 左右ベンチ）に到達
+        if (ny < 0 || ny >= ROWS || nx < 1 || nx > 3) {
+          if (piece.kind === 'P' && dx === -1 && cx === 1) {
+            const chk = checkSeatAllowed(s.leftBench, cy, piece.color);
+            if (chk.ok) {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              s.leftBench[cy] = {
+                id: `bp_${nextUid++}`,
+                kind: 'seated',
+                color: piece.color,
+              };
+              events.push({ type: 'seat', side: 'left', row: cy, piece });
+              movedAny = true;
+            } else if (chk.reason !== 'occupied') {
+              events.push({ type: 'refuse_seat', reason: chk.reason, col: cx, row: cy });
+            }
+          } else if (piece.kind === 'P' && dx === 1 && cx === 3) {
+            const chk = checkSeatAllowed(s.rightBench, cy, piece.color);
+            if (chk.ok) {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              s.rightBench[cy] = {
+                id: `bp_${nextUid++}`,
+                kind: 'seated',
+                color: piece.color,
+              };
+              events.push({ type: 'seat', side: 'right', row: cy, piece });
+              movedAny = true;
+            } else if (chk.reason !== 'occupied') {
+              events.push({ type: 'refuse_seat', reason: chk.reason, col: cx, row: cy });
+            }
+          }
+          break;
+        }
+
+        const target = grid[ny][nx];
+        if (!target) {
+          grid[ny][nx] = piece;
+          grid[cy][cx] = null;
+          cx = nx;
+          cy = ny;
+          piece.pos = [cx, cy];
+          movedAny = true;
+        } else {
+          const mKey = `${nx},${ny}`;
+          if (!mergedAt.has(mKey)) {
+            // 客 + 同色荷物 → 回収！
+            if (piece.kind === 'P' && target.kind === 'B' && piece.color === target.color) {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              target.kind = 'P';
+              target.bags = (piece.bags || 0) + (target.count || 1);
+              delete target.count;
+              target.justPopped = true;
+              // 元の客IDを保持してスムーズに見せる
+              target.id = piece.id;
+              mergedAt.add(mKey);
+              events.push({ type: 'pickup', col: nx, row: ny, color: piece.color });
+              movedAny = true;
+              break;
+            }
+            if (piece.kind === 'B' && target.kind === 'P' && piece.color === target.color) {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              target.bags = (target.bags || 0) + (piece.count || 1);
+              target.justPopped = true;
+              mergedAt.add(mKey);
+              events.push({ type: 'pickup', col: nx, row: ny, color: target.color });
+              movedAny = true;
+              break;
+            }
+            // 同色荷物 + 同色荷物 → 合体！
+            if (piece.kind === 'B' && target.kind === 'B' && piece.color === target.color) {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              target.count = (target.count || 1) + (piece.count || 1);
+              target.justPopped = true;
+              mergedAt.add(mKey);
+              events.push({ type: 'merge_bag', col: nx, row: ny, color: target.color });
+              movedAny = true;
+              break;
+            }
+            // 黒荷物 + 黒荷物 → 合体圧縮！
+            if (piece.kind === 'K' && target.kind === 'K') {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              target.count = (target.count || 1) + (piece.count || 1);
+              target.justPopped = true;
+              mergedAt.add(mKey);
+              events.push({ type: 'merge_black', col: nx, row: ny });
+              movedAny = true;
+              break;
+            }
+          }
+          break;
+        }
       }
     }
-    for (const [dc, dr] of block.cells) {
-      const tx = nx + dc;
-      const ty = ny + dr;
-      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return false;
-      if (occupied.has(`${tx},${ty}`)) return false;
-    }
-    return true;
+
+    return { nextState: s, movedAny, events };
   }
 
-  function findMatchingDoorAt(block, bx, by) {
-    if (block.kind !== 'exit') return null;
-    const doorMap = getDoorMap();
-    for (const [dc, dr] of block.cells) {
-      const key = `${bx + dc},${by + dr}`;
-      const list = doorMap.get(key);
-      if (list) {
-        const hit = list.find((d) => d.color === block.color);
-        if (hit) return hit;
-      }
-    }
-    return null;
-  }
+  // ================= ベンチ操作 =================
+  function getBenchPushRange(benchArr, row) {
+    const cell = benchArr[row];
+    if (!cell || cell.kind === 'fixed') return null;
 
-  // ================= ベンチ押し出し＆自動着席 =================
-  function getBenchPushRange(benchMap, rowsList, row) {
-    const pax = benchMap[row];
-    if (!pax || pax.kind === 'fixed') return null;
-
-    // 上方向グループと連続空き
     const upGroup = [row];
-    let cur = row - 1;
-    while (rowsList.includes(cur) && benchMap[cur] && benchMap[cur].kind !== 'fixed') {
-      upGroup.push(cur);
-      cur--;
+    let p = row - 1;
+    while (p >= 0 && benchArr[p] && benchArr[p].kind !== 'fixed') {
+      upGroup.push(p);
+      p--;
     }
     let upEmpties = 0;
-    while (rowsList.includes(cur) && benchMap[cur] === null) {
+    while (p >= 0 && benchArr[p] === null) {
       upEmpties++;
-      cur--;
+      p--;
     }
 
-    // 下方向グループと連続空き
     const downGroup = [row];
-    cur = row + 1;
-    while (rowsList.includes(cur) && benchMap[cur] && benchMap[cur].kind !== 'fixed') {
-      downGroup.push(cur);
-      cur++;
+    p = row + 1;
+    while (p < ROWS && benchArr[p] && benchArr[p].kind !== 'fixed') {
+      downGroup.push(p);
+      p++;
     }
     let downEmpties = 0;
-    while (rowsList.includes(cur) && benchMap[cur] === null) {
+    while (p < ROWS && benchArr[p] === null) {
       downEmpties++;
-      cur++;
+      p++;
     }
 
     return { upGroup, upEmpties, downGroup, downEmpties };
   }
 
-  function findBenchSeatingTarget(benchMap, rowsList, countNeeded) {
-    const runs = [];
-    let cur = [];
-    for (const r of rowsList) {
-      if (benchMap[r] === null && (cur.length === 0 || cur[cur.length - 1] === r - 1)) {
-        cur.push(r);
-      } else {
-        if (cur.length >= 2) runs.push(cur);
-        cur = benchMap[r] === null ? [r] : [];
-      }
-    }
-    if (cur.length >= 2) runs.push(cur);
-    if (runs.length === 0) return null;
-
-    let best = null;
-    let bestScore = -Infinity;
-
-    for (const run of runs) {
-      if (countNeeded === 1) {
-        const cands = [run[0], run[run.length - 1]];
-        for (const k of cands) {
-          const prevOcc = rowsList.includes(k - 1) && benchMap[k - 1] !== null ? 1 : 0;
-          const nextOcc = rowsList.includes(k + 1) && benchMap[k + 1] !== null ? 1 : 0;
-          const prevFix = rowsList.includes(k - 1) && benchMap[k - 1]?.kind === 'fixed' ? 1 : 0;
-          const nextFix = rowsList.includes(k + 1) && benchMap[k + 1]?.kind === 'fixed' ? 1 : 0;
-          const score = -(prevOcc + nextOcc) * 100 - (prevFix + nextFix) * 10 - k;
-          if (score > bestScore) {
-            bestScore = score;
-            best = { seats: [k], gap: run };
-          }
-        }
-      } else {
-        const cands = run.length === 2 ? [run[0]] : [run[0], run[run.length - 2]];
-        for (const k of cands) {
-          const prevOcc = rowsList.includes(k - 1) && benchMap[k - 1] !== null ? 1 : 0;
-          const nextOcc = rowsList.includes(k + 2) && benchMap[k + 2] !== null ? 1 : 0;
-          const score = -(prevOcc + nextOcc) * 100 - k;
-          if (score > bestScore) {
-            bestScore = score;
-            best = { seats: [k, k + 1], gap: run };
-          }
-        }
-      }
-    }
-    return best;
-  }
-
-  function applyBenchGroupMove(benchMap, group, stepDir, dist) {
-    const next = {};
-    for (const k of Object.keys(benchMap)) {
-      next[k] = benchMap[k] ? { ...benchMap[k], justSeated: false } : null;
-    }
-    const movingItems = group.map((r) => next[r]);
-    for (const r of group) next[r] = null;
-    group.forEach((r, idx) => {
-      next[r + stepDir * dist] = movingItems[idx];
-    });
+  function applyBenchGroupMove(benchArr, group, dir, dist) {
+    const next = benchArr.map((c) => (c ? { ...c } : null));
+    const items = group.map((r) => next[r]);
+    group.forEach((r) => { next[r] = null; });
+    group.forEach((r, idx) => { next[r + dir * dist] = items[idx]; });
     return next;
   }
 
-  // ================= レイアウト計算＆レンダリング =================
+  // ================= レンダリング =================
   function syncGridSize() {
     const vp = els.trainViewport;
     if (!vp) return;
     const availW = Math.max(220, vp.clientWidth - 46);
-    const availH = Math.max(300, vp.clientHeight - 78);
+    const availH = Math.max(260, vp.clientHeight - 76);
     cellSize = Math.floor(Math.min(availW / COLS, availH / ROWS));
-    cellSize = Math.max(34, Math.min(68, cellSize));
+    cellSize = Math.max(38, Math.min(72, cellSize));
 
     const gridW = cellSize * COLS;
     const gridH = cellSize * ROWS;
@@ -641,67 +699,74 @@
     els.carGridWrap.style.height = `${gridH}px`;
     els.topDoorBar.style.width = `${gridW}px`;
     els.bottomDoorBar.style.width = `${gridW}px`;
-    els.sideWallLeft.style.height = `${gridH}px`;
-    els.sideWallRight.style.height = `${gridH}px`;
   }
 
   function renderDoorsAndFloor() {
     const cfg = STAGES[currentStageIdx];
-    const seatCells = getSeatCellsSet();
-    const doorMap = getDoorMap();
+    const doorsMap = getDoorsMap();
 
     els.topDoorBar.innerHTML = '';
     els.bottomDoorBar.innerHTML = '';
-    els.sideWallLeft.innerHTML = '';
-    els.sideWallRight.innerHTML = '';
 
     for (const d of cfg.doors) {
       const gate = document.createElement('div');
-      gate.className = `door-gate door-${d.edge} door-${d.color}`;
-      gate.dataset.doorId = d.id;
-      gate.dataset.doorColor = d.color;
-
-      const minPos = Math.min(...d.positions);
-      const span = d.positions.length;
+      gate.className = `door-gate door-${d.color}`;
+      gate.dataset.doorKey = `${d.col},${d.edge === 'top' ? 0 : ROWS - 1},${d.edge}`;
+      gate.style.left = `${d.col * cellSize + 3}px`;
+      gate.style.width = `${cellSize - 6}px`;
 
       const arrow = document.createElement('span');
       arrow.className = 'door-arrow';
-
-      if (d.edge === 'top' || d.edge === 'bottom') {
-        gate.style.left = `${minPos * cellSize + 3}px`;
-        gate.style.width = `${span * cellSize - 6}px`;
-        gate.style.top = '1px';
-        gate.style.bottom = '1px';
-        arrow.textContent = d.edge === 'top' ? '▲ EXIT ▲' : '▼ EXIT ▼';
-        (d.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
-      } else {
-        gate.style.top = `${minPos * cellSize + 3}px`;
-        gate.style.height = `${span * cellSize - 6}px`;
-        gate.style.left = '1px';
-        gate.style.right = '1px';
-        arrow.textContent = d.edge === 'left' ? '◀' : '▶';
-        (d.edge === 'left' ? els.sideWallLeft : els.sideWallRight).appendChild(gate);
-      }
+      arrow.textContent = d.edge === 'top' ? '▲ EXIT' : '▼ EXIT';
       gate.appendChild(arrow);
+
+      (d.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
     }
+
+    // 2人以上連続しているベンチ座席を強調するためのセット
+    const streakCells = new Set();
+    const markStreaks = (benchArr, col) => {
+      let i = 0;
+      while (i < ROWS) {
+        const c = benchArr[i];
+        if (c && c.kind === 'seated') {
+          let j = i;
+          while (j < ROWS && benchArr[j]?.kind === 'seated' && benchArr[j].color === c.color) j++;
+          if (j - i >= 2) {
+            for (let k = i; k < j; k++) streakCells.add(`${col},${k}`);
+          }
+          i = j;
+        } else {
+          i++;
+        }
+      }
+    };
+    markStreaks(state.leftBench, 0);
+    markStreaks(state.rightBench, 4);
 
     els.floorGrid.innerHTML = '';
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const cell = document.createElement('div');
-        const key = `${c},${r}`;
         let cls = 'floor-cell';
-        if (seatCells.has(key)) {
-          cls += c === 0 ? ' is-seat-left' : ' is-seat-right';
-        } else if (r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1) {
-          cls += ' is-door-zone';
+        if (c === 0) {
+          cls += ' is-seat-left';
+        } else if (c === 4) {
+          cls += ' is-seat-right';
         } else {
           cls += ' is-aisle';
         }
-        const doorsHere = doorMap.get(key);
-        if (doorsHere && doorsHere.length > 0) {
-          cls += ` door-glow-${doorsHere[0].color}`;
+
+        if (r === 0 && doorsMap.has(`${c},0,top`)) {
+          cls += ` door-glow-${doorsMap.get(`${c},0,top`).color}`;
         }
+        if (r === ROWS - 1 && doorsMap.has(`${c},${ROWS - 1},bottom`)) {
+          cls += ` door-glow-${doorsMap.get(`${c},${ROWS - 1},bottom`).color}`;
+        }
+        if (streakCells.has(`${c},${r}`)) {
+          cls += ' is-streak-glow';
+        }
+
         cell.className = cls;
         cell.dataset.col = String(c);
         cell.dataset.row = String(r);
@@ -712,17 +777,13 @@
 
   function renderBench() {
     els.benchLayer.innerHTML = '';
-    const renderSide = (side, benchMap, colIdx) => {
-      for (const rStr of Object.keys(benchMap)) {
-        const r = Number(rStr);
-        const pax = benchMap[r];
-        if (!pax) continue;
-
+    const renderSide = (side, benchArr, colIdx) => {
+      benchArr.forEach((pax, r) => {
+        if (!pax) return;
         const el = document.createElement('div');
         el.className =
-          `bench-pax is-${side} pax-v${pax.variant}` +
-          (pax.kind === 'fixed' ? ' is-fixed' : '') +
-          (pax.justSeated ? ' just-seated' : '') +
+          `bench-pax is-${side}` +
+          (pax.kind === 'fixed' ? ' is-fixed' : ` color-${pax.color}`) +
           (hintTarget?.type === 'bench' && hintTarget.side === side && hintTarget.row === r
             ? ' is-hint-target'
             : '');
@@ -733,7 +794,9 @@
         el.setAttribute('tabindex', '0');
         el.setAttribute(
           'aria-label',
-          `${side === 'left' ? '左' : '右'}ベンチ${r}番 ${pax.kind === 'fixed' ? '爆睡固定客' : '座り客'}`
+          `${side === 'left' ? '左' : '右'}ベンチ${r + 1}番 ${
+            pax.kind === 'fixed' ? '爆睡固定客' : `${COLOR_LABELS[pax.color]}客`
+          }`
         );
         el.style.width = `${cellSize}px`;
         el.style.height = `${cellSize}px`;
@@ -741,7 +804,6 @@
 
         const inner = document.createElement('div');
         inner.className = 'bench-pax-inner';
-
         const legs = document.createElement('div');
         legs.className = 'seated-legs';
         const torso = document.createElement('div');
@@ -749,7 +811,6 @@
         const head = document.createElement('div');
         head.className = 'seated-head';
         torso.appendChild(head);
-
         inner.appendChild(legs);
         inner.appendChild(torso);
 
@@ -762,92 +823,115 @@
 
         el.appendChild(inner);
         els.benchLayer.appendChild(el);
-      }
+      });
     };
 
     renderSide('left', state.leftBench, 0);
     renderSide('right', state.rightBench, 4);
   }
 
-  function renderBlocks() {
-    els.blockLayer.innerHTML = '';
-    for (const blk of state.blocks) {
-      const groupEl = document.createElement('div');
-      groupEl.className =
-        `block-group block-${blk.color}` +
-        (blk.kind === 'obstacle' ? ' is-obstacle' : '') +
-        (hintTarget?.type === 'block' && hintTarget.id === blk.id ? ' is-hint-target' : '');
-      groupEl.dataset.blockId = blk.id;
-      groupEl.style.transform = `translate3d(${blk.pos[0] * cellSize}px, ${blk.pos[1] * cellSize}px, 0)`;
+  function createPieceDom(piece) {
+    const el = document.createElement('div');
+    el.className = 'piece-item';
+    el.dataset.pieceId = piece.id;
+    el.style.width = `${cellSize}px`;
+    el.style.height = `${cellSize}px`;
+    el.style.transform = `translate3d(${piece.pos[0] * cellSize}px, ${piece.pos[1] * cellSize}px, 0)`;
 
-      const cellSet = new Set(blk.cells.map(([dc, dr]) => `${dc},${dr}`));
+    updatePieceDomVisual(el, piece);
+    return el;
+  }
 
-      blk.cells.forEach(([dc, dr], idx) => {
-        const cellEl = document.createElement('div');
-        cellEl.className = 'block-cell';
-        if (cellSet.has(`${dc + 1},${dr}`)) cellEl.classList.add('join-right');
-        if (cellSet.has(`${dc - 1},${dr}`)) cellEl.classList.add('join-left');
-        if (cellSet.has(`${dc},${dr + 1}`)) cellEl.classList.add('join-down');
-        if (cellSet.has(`${dc},${dr - 1}`)) cellEl.classList.add('join-up');
+  function updatePieceDomVisual(el, piece) {
+    el.innerHTML = '';
+    el.classList.toggle(
+      'is-hint-target',
+      Boolean(hintTarget?.type === 'piece' && hintTarget.id === piece.id)
+    );
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
 
-        cellEl.style.left = `${dc * cellSize}px`;
-        cellEl.style.top = `${dr * cellSize}px`;
-        cellEl.style.width = `${cellSize}px`;
-        cellEl.style.height = `${cellSize}px`;
-        cellEl.dataset.blockId = blk.id;
+    if (piece.kind === 'P') {
+      el.setAttribute('aria-label', `${COLOR_LABELS[piece.color]}の乗客`);
+      const token = document.createElement('div');
+      token.className = `pax-token color-${piece.color}`;
+      const head = document.createElement('div');
+      head.className = 'pax-token-head';
+      token.appendChild(head);
+      if (piece.bags > 0) {
+        const pill = document.createElement('span');
+        pill.className = 'carried-bag-pill';
+        pill.textContent = piece.bags > 1 ? `🧳×${piece.bags}` : '🧳';
+        token.appendChild(pill);
+      }
+      el.appendChild(token);
+    } else {
+      const label =
+        piece.kind === 'K' ? '黒い荷物' : `${COLOR_LABELS[piece.color]}の荷物`;
+      el.setAttribute('aria-label', label);
+      const bag = document.createElement('div');
+      bag.className = `bag-token color-${piece.color}`;
+      const icon = document.createElement('span');
+      icon.className = 'bag-icon';
+      icon.textContent = piece.kind === 'K' ? '🔒' : '🧳';
+      bag.appendChild(icon);
+      if (piece.count > 1) {
+        const cnt = document.createElement('span');
+        cnt.className = 'bag-count';
+        cnt.textContent = `×${piece.count}`;
+        bag.appendChild(cnt);
+      }
+      el.appendChild(bag);
+    }
 
-        if (idx === 0) {
-          cellEl.setAttribute('role', 'button');
-          cellEl.setAttribute('tabindex', '0');
-          const labelKind =
-            blk.kind === 'obstacle'
-              ? '固定荷物'
-              : blk.kind === 'seeker'
-              ? `席待ち${blk.cells.length}人`
-              : `${COLOR_LABELS[blk.color] || ''}グループ`;
-          cellEl.setAttribute('aria-label', `${labelKind} ブロック`);
-        }
+    if (piece.justPopped) {
+      el.classList.remove('is-pop');
+      void el.offsetWidth;
+      el.classList.add('is-pop');
+      piece.justPopped = false;
+    }
+  }
 
-        const pad = document.createElement('div');
-        pad.className = 'block-pad';
+  function syncPiecesDom() {
+    const existing = new Map();
+    for (const ch of Array.from(els.pieceLayer.children)) {
+      existing.set(ch.dataset.pieceId, ch);
+    }
 
-        if (blk.kind === 'obstacle') {
-          const icon = document.createElement('span');
-          icon.className = 'obstacle-icon';
-          icon.textContent = '🧳';
-          pad.appendChild(icon);
-        } else {
-          const fig = document.createElement('div');
-          fig.className = 'stand-pax';
-          const head = document.createElement('div');
-          head.className = 'stand-head';
-          fig.appendChild(head);
-          if (blk.kind === 'seeker' && idx === 0) {
-            const badge = document.createElement('span');
-            badge.className = 'seeker-badge';
-            badge.textContent = '🪑';
-            fig.appendChild(badge);
-          }
-          pad.appendChild(fig);
-        }
+    const activeIds = new Set();
+    for (const piece of state.pieces) {
+      activeIds.add(piece.id);
+      let el = existing.get(piece.id);
+      if (!el) {
+        el = createPieceDom(piece);
+        els.pieceLayer.appendChild(el);
+      } else {
+        el.style.width = `${cellSize}px`;
+        el.style.height = `${cellSize}px`;
+        el.style.transform = `translate3d(${piece.pos[0] * cellSize}px, ${piece.pos[1] * cellSize}px, 0)`;
+        updatePieceDomVisual(el, piece);
+      }
+    }
 
-        cellEl.appendChild(pad);
-        groupEl.appendChild(cellEl);
-      });
-
-      els.blockLayer.appendChild(groupEl);
+    for (const [id, el] of existing.entries()) {
+      if (!activeIds.has(id)) el.remove();
     }
   }
 
   function renderHeader() {
     const cfg = STAGES[currentStageIdx];
-    const remainExits = state.blocks.filter((b) => b.kind === 'exit').length;
+    const floorTargetCount = state.pieces.filter((p) => p.kind === 'P' || p.kind === 'B').length;
+    const benchTargetCount =
+      state.leftBench.filter((c) => c && c.kind === 'seated').length +
+      state.rightBench.filter((c) => c && c.kind === 'seated').length;
+    const remainTotal = floorTargetCount + benchTargetCount;
+
     els.stageLabel.textContent = `STAGE ${cfg.stage} / ${STAGES.length}`;
     els.stageTitle.textContent = cfg.title;
     els.starParHint.textContent = `★3目標: ${cfg.parMoves}手以内`;
     els.lineSign.textContent = cfg.line;
     els.movesCount.textContent = String(state.moves);
-    els.remainBadge.textContent = remainExits === 0 ? '降車完了!' : `あと${remainExits}組`;
+    els.remainBadge.textContent = remainTotal === 0 ? '全員降車!' : `あと${remainTotal}`;
     els.btnUndo.disabled = undoStack.length === 0 || isAnimating;
   }
 
@@ -856,10 +940,10 @@
     renderHeader();
     renderDoorsAndFloor();
     renderBench();
-    renderBlocks();
+    syncPiecesDom();
   }
 
-  // ================= ガイド＆フィードバック =================
+  // ================= エフェクト＆ガイド =================
   function setDefaultGuide() {
     const cfg = STAGES[currentStageIdx];
     clearTimeout(guideTimer);
@@ -878,413 +962,662 @@
     guideTimer = setTimeout(setDefaultGuide, ms);
   }
 
+  function spawnBubble(col, row, text, isGood = false) {
+    const b = document.createElement('div');
+    b.className = `fx-bubble${isGood ? ' is-good' : ''}`;
+    b.textContent = text;
+    b.style.left = `${(col + 0.5) * cellSize}px`;
+    b.style.top = `${(row + 0.35) * cellSize}px`;
+    els.fxLayer.appendChild(b);
+    setTimeout(() => b.remove(), 1150);
+  }
+
   function bumpCar() {
     els.trainCar.classList.remove('is-bump');
     void els.trainCar.offsetWidth;
     els.trainCar.classList.add('is-bump');
   }
 
-  function clearSeatPreviews() {
-    els.floorGrid
-      .querySelectorAll('.is-seating-gap, .is-seating-target')
-      .forEach((el) => el.classList.remove('is-seating-gap', 'is-seating-target'));
+  // ================= 4人揃いチェック＆実行 =================
+  async function checkAndAnimateBenchClears() {
+    let clearedAny = false;
+
+    for (const [side, benchArr, col] of [
+      ['left', state.leftBench, 0],
+      ['right', state.rightBench, 4],
+    ]) {
+      const indices = findFourInRow(benchArr);
+      if (indices.length >= 4) {
+        clearedAny = true;
+        const color = benchArr[indices[0]].color;
+        indices.forEach((r) => {
+          spawnBubble(col, r, '🎉 降車!', true);
+          benchArr[r] = null;
+        });
+        sfx.benchClear4();
+        bumpCar();
+        flashGuide('🎉', `${COLOR_LABELS[color]}が4人揃ってベンチから降車！`, 'success', 2000);
+        renderDoorsAndFloor();
+        renderBench();
+        renderHeader();
+        await delay(260);
+      }
+    }
+
+    return clearedAny;
   }
 
-  function showSeatPreview(side, benchMap) {
-    clearSeatPreviews();
-    const rowsList = getSeatRows(side);
-    const colIdx = side === 'left' ? 0 : 4;
-    const seekers = state.blocks.filter((b) => b.kind === 'seeker');
-    for (const sk of seekers) {
-      const target = findBenchSeatingTarget(benchMap, rowsList, sk.cells.length);
-      if (target) {
-        target.gap.forEach((r) => {
-          const cell = els.floorGrid.querySelector(`[data-col="${colIdx}"][data-row="${r}"]`);
-          cell?.classList.add('is-seating-gap');
-        });
-        target.seats.forEach((r) => {
-          const cell = els.floorGrid.querySelector(`[data-col="${colIdx}"][data-row="${r}"]`);
-          cell?.classList.add('is-seating-target');
-        });
-        break;
+  // ================= スライド実行 =================
+  async function executeFloorSlide(dx, dy) {
+    if (isAnimating || stageEnded) return;
+    hintTarget = null;
+    els.fxLayer.querySelectorAll('.hint-arrow-overlay').forEach((el) => el.remove());
+
+    const snapshot = cloneState(state);
+    const { nextState, movedAny, events } = simulateFloorSlide(state, dx, dy);
+
+    // 動けなくても「荷物忘れた！」「隣が他人！」が起きてたらフィードバックを出す
+    if (!movedAny) {
+      sfx.bump();
+      events.forEach((ev) => {
+        if (ev.type === 'forgot_bag') {
+          const gate = document.querySelector(`[data-door-key="${ev.door.col},${ev.door.edge === 'top' ? 0 : ROWS - 1},${ev.door.edge}"]`);
+          if (gate) {
+            gate.classList.remove('is-locked');
+            void gate.offsetWidth;
+            gate.classList.add('is-locked');
+          }
+          spawnBubble(ev.col, ev.row, '🧳 荷物忘れた!');
+          flashGuide('🧳', `${COLOR_LABELS[ev.piece.color]}の荷物を回収してから降りよう！`, 'alert');
+        } else if (ev.type === 'refuse_seat') {
+          const msg = ev.reason === 'need_same_neighbor' ? '🙅 仲間の隣へ!' : '🙅 隣が他人!';
+          spawnBubble(ev.col, ev.row, msg);
+          flashGuide('🙅', '同色の隣か、1席以上空いた場所にしか座らないよ！', 'alert');
+        }
+      });
+      return;
+    }
+
+    isAnimating = true;
+    undoStack.push(snapshot);
+    nextState.moves += 1;
+    state = nextState;
+
+    sfx.whoosh();
+    renderHeader();
+    syncPiecesDom();
+    renderBench();
+
+    // イベント演出
+    let playedMerge = false;
+    let playedSeat = false;
+    let playedExit = false;
+
+    for (const ev of events) {
+      if (ev.type === 'pickup') {
+        if (!playedMerge) { sfx.merge(); playedMerge = true; }
+        spawnBubble(ev.col, ev.row, '🧳 回収!', true);
+      } else if (ev.type === 'merge_bag' || ev.type === 'merge_black') {
+        if (!playedMerge) { sfx.merge(); playedMerge = true; }
+        spawnBubble(ev.col, ev.row, '✨ 合体!', true);
+      } else if (ev.type === 'seat') {
+        if (!playedSeat) { sfx.seat(); playedSeat = true; }
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, '💺 着席', true);
+      } else if (ev.type === 'exit') {
+        if (!playedExit) { sfx.exitDoor(); playedExit = true; }
+        const gate = document.querySelector(`[data-door-key="${ev.door.col},${ev.door.edge === 'top' ? 0 : ROWS - 1},${ev.door.edge}"]`);
+        if (gate) {
+          gate.classList.add('is-open');
+          setTimeout(() => gate.classList.remove('is-open'), 320);
+        }
+        spawnBubble(ev.col, ev.row, '🚃 降車!', true);
+      } else if (ev.type === 'forgot_bag') {
+        spawnBubble(ev.col, ev.row, '🧳 荷物忘れた!');
+        flashGuide('🧳', `${COLOR_LABELS[ev.piece.color]}の荷物を回収してから降りよう！`, 'alert');
+      } else if (ev.type === 'refuse_seat') {
+        spawnBubble(ev.col, ev.row, ev.reason === 'need_same_neighbor' ? '🙅 仲間の隣へ!' : '🙅 隣が他人!');
       }
+    }
+
+    await delay(180);
+    renderDoorsAndFloor();
+    await checkAndAnimateBenchClears();
+    isAnimating = false;
+    renderHeader();
+    checkStageClear();
+  }
+
+  // ================= ポインター操作（通路スワイプ & ベンチ操作） =================
+  function onBoardPointerDown(e) {
+    if (isAnimating || stageEnded) return;
+    sfx.init();
+
+    const benchEl = e.target.closest('.bench-pax');
+    if (benchEl) {
+      startBenchPointer(e, benchEl);
+      return;
+    }
+
+    // 通路スワイプ（2048全体スライド）
+    e.preventDefault();
+    activePointer = {
+      kind: 'aisle',
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      fired: false,
+    };
+    try {
+      els.carGridWrap.setPointerCapture(e.pointerId);
+    } catch (_) {
+      // ignore
     }
   }
 
-  // ================= 降車＆着席アニメーション =================
-  async function animateExitBlock(blk, door) {
-    isAnimating = true;
-    const groupEl = els.blockLayer.querySelector(`[data-block-id="${blk.id}"]`);
-    if (groupEl) groupEl.remove();
+  function startBenchPointer(e, paxEl) {
+    e.preventDefault();
+    const side = paxEl.dataset.side;
+    const row = Number(paxEl.dataset.row);
+    const benchArr = side === 'left' ? state.leftBench : state.rightBench;
+    const pax = benchArr[row];
+    if (!pax) return;
 
-    // 対応ドアを開く
-    const doorEl = document.querySelector(`.door-gate[data-door-id="${door.id}"]`);
-    doorEl?.classList.add('is-open');
+    if (pax.kind === 'fixed') {
+      sfx.bump();
+      paxEl.classList.remove('shake-locked');
+      void paxEl.offsetWidth;
+      paxEl.classList.add('shake-locked');
+      flashGuide('💤', '爆睡中！この人は動かせないよ！', 'alert');
+      return;
+    }
 
-    const colorVar = `var(--c-${blk.color})`;
-    const dashEls = [];
-    let exitDx = 0;
-    let exitDy = 0;
-    if (door.edge === 'top') exitDy = -cellSize * 1.15;
-    else if (door.edge === 'bottom') exitDy = cellSize * 1.15;
-    else if (door.edge === 'left') exitDx = -cellSize * 1.15;
-    else exitDx = cellSize * 1.15;
+    const range = getBenchPushRange(benchArr, row);
+    const aisleCol = side === 'left' ? 1 : 3;
+    const canPullOut = !state.pieces.some((p) => p.pos[0] === aisleCol && p.pos[1] === row);
 
-    blk.cells.forEach(([dc, dr], idx) => {
-      const cx = (blk.pos[0] + dc + 0.5) * cellSize;
-      const cy = (blk.pos[1] + dr + 0.5) * cellSize;
-      const p = document.createElement('div');
-      p.className = 'dash-pax';
-      p.style.left = `${cx - 10}px`;
-      p.style.top = `${cy - 10}px`;
-      p.style.background = colorVar;
-      const dot = document.createElement('div');
-      dot.className = 'dash-pax-dot';
-      p.appendChild(dot);
-      els.fxLayer.appendChild(p);
-      dashEls.push(p);
+    hintTarget = null;
+    els.fxLayer.querySelectorAll('.hint-arrow-overlay').forEach((el) => el.remove());
 
-      setTimeout(() => {
-        p.style.transform = `translate3d(${exitDx}px, ${exitDy}px, 0) scale(0.65)`;
-        p.style.opacity = '0';
-      }, 25 + idx * 70);
+    activePointer = {
+      kind: 'bench',
+      pointerId: e.pointerId,
+      captureEl: paxEl,
+      side,
+      row,
+      colIdx: side === 'left' ? 0 : 4,
+      aisleCol,
+      startX: e.clientX,
+      startY: e.clientY,
+      range,
+      canPullOut,
+      mode: null, // 'vertical' | 'pull'
+      lastSteps: 0,
+      lastDir: 0,
+      pullReady: false,
+    };
+
+    try {
+      paxEl.setPointerCapture(e.pointerId);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function onBoardPointerMove(e) {
+    if (!activePointer || e.pointerId !== activePointer.pointerId) return;
+    e.preventDefault();
+
+    if (activePointer.kind === 'aisle') {
+      if (activePointer.fired) return;
+      const dx = e.clientX - activePointer.startX;
+      const dy = e.clientY - activePointer.startY;
+      const threshold = 24;
+      if (Math.abs(dx) >= threshold || Math.abs(dy) >= threshold) {
+        activePointer.fired = true;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          executeFloorSlide(dx > 0 ? 1 : -1, 0);
+        } else {
+          executeFloorSlide(0, dy > 0 ? 1 : -1);
+        }
+      }
+      return;
+    }
+
+    if (activePointer.kind === 'bench') {
+      updateBenchPointerMove(e);
+    }
+  }
+
+  function updateBenchPointerMove(e) {
+    const ctx = activePointer;
+    const dx = e.clientX - ctx.startX;
+    const dy = e.clientY - ctx.startY;
+
+    // 通路へ引き出す向き判定
+    const pullSign = ctx.side === 'left' ? 1 : -1;
+    if (ctx.canPullOut && dx * pullSign > 20 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      ctx.mode = 'pull';
+      ctx.pullReady = true;
+      els.floorGrid
+        .querySelectorAll('.is-pull-target')
+        .forEach((el) => el.classList.remove('is-pull-target'));
+      els.floorGrid
+        .querySelector(`[data-col="${ctx.aisleCol}"][data-row="${ctx.row}"]`)
+        ?.classList.add('is-pull-target');
+      const pxEl = els.benchLayer.querySelector(
+        `.bench-pax.is-${ctx.side}[data-row="${ctx.row}"]`
+      );
+      if (pxEl) {
+        pxEl.classList.add('is-dragging');
+        const pullDx = Math.max(-cellSize * 0.85, Math.min(cellSize * 0.85, dx));
+        pxEl.style.transform = `translate3d(${ctx.colIdx * cellSize + pullDx}px, ${ctx.row * cellSize}px, 0)`;
+      }
+      return;
+    }
+
+    // 縦方向玉突きスライド
+    ctx.mode = 'vertical';
+    ctx.pullReady = false;
+    els.floorGrid
+      .querySelectorAll('.is-pull-target')
+      .forEach((el) => el.classList.remove('is-pull-target'));
+
+    let dir = 0;
+    let maxDist = 0;
+    let group = [];
+    if (dy < 0 && ctx.range.upEmpties > 0) {
+      dir = -1;
+      maxDist = ctx.range.upEmpties;
+      group = ctx.range.upGroup;
+    } else if (dy > 0 && ctx.range.downEmpties > 0) {
+      dir = 1;
+      maxDist = ctx.range.downEmpties;
+      group = ctx.range.downGroup;
+    }
+
+    const visualDy =
+      dir === 0
+        ? Math.max(-6, Math.min(6, dy * 0.18))
+        : dir < 0
+        ? Math.max(dy, -maxDist * cellSize)
+        : Math.min(dy, maxDist * cellSize);
+
+    els.benchLayer.querySelectorAll(`.bench-pax.is-${ctx.side}`).forEach((el) => {
+      const r = Number(el.dataset.row);
+      if (group.includes(r)) {
+        el.classList.add('is-dragging');
+        el.style.transform = `translate3d(${ctx.colIdx * cellSize}px, ${r * cellSize + visualDy}px, 0)`;
+      } else {
+        el.classList.remove('is-dragging');
+        el.style.transform = `translate3d(${ctx.colIdx * cellSize}px, ${r * cellSize}px, 0)`;
+      }
     });
 
-    const burst = document.createElement('div');
-    burst.className = 'fx-burst';
-    burst.textContent = `${blk.cells.length}人降車!`;
-    burst.style.left = `${(blk.pos[0] + 0.5) * cellSize}px`;
-    burst.style.top = `${(blk.pos[1] + 0.3) * cellSize}px`;
-    els.fxLayer.appendChild(burst);
-
-    sfx.exitDash(blk.cells.length);
-    bumpCar();
-    flashGuide('✨', `${COLOR_LABELS[blk.color]}グループが全員降車した！`, 'success', 1400);
-
-    await delay(280 + blk.cells.length * 60);
-    dashEls.forEach((el) => el.remove());
-    burst.remove();
-    doorEl?.classList.remove('is-open');
-    isAnimating = false;
+    const threshold = Math.min(18, cellSize * 0.3);
+    ctx.lastDir = dir;
+    ctx.lastSteps =
+      dir !== 0 && Math.abs(dy) >= threshold
+        ? Math.min(maxDist, Math.max(1, Math.round(Math.abs(dy) / cellSize)))
+        : 0;
   }
 
-  async function processAutoSeating() {
-    let seatedAny = false;
-    let changed = true;
+  async function onBoardPointerUp(e) {
+    if (!activePointer || e.pointerId !== activePointer.pointerId) return;
+    const ctx = activePointer;
+    activePointer = null;
 
-    while (changed) {
-      changed = false;
-      const seekers = state.blocks.filter((b) => b.kind === 'seeker');
-      for (const sk of seekers) {
-        const needed = sk.cells.length;
-        const checks = [
-          { side: 'left', map: state.leftBench, rows: getSeatRows('left'), col: 0 },
-          { side: 'right', map: state.rightBench, rows: getSeatRows('right'), col: 4 },
-        ];
+    els.floorGrid
+      .querySelectorAll('.is-pull-target')
+      .forEach((el) => el.classList.remove('is-pull-target'));
 
-        for (const ch of checks) {
-          const target = findBenchSeatingTarget(ch.map, ch.rows, needed);
-          if (!target) continue;
-
-          // FLIP用：通路のブロック位置を記録
-          const skEl = els.blockLayer.querySelector(`[data-block-id="${sk.id}"]`);
-          const srcRect = skEl ? skEl.getBoundingClientRect() : null;
-
-          // 通路から除去してベンチへ配置
-          state.blocks = state.blocks.filter((b) => b.id !== sk.id);
-          const createdIds = [];
-          target.seats.forEach((r, idx) => {
-            const newId = `bp_${nextUid++}`;
-            createdIds.push(newId);
-            ch.map[r] = {
-              id: newId,
-              kind: 'seated',
-              variant: (sk.variant + idx) % 6,
-              justSeated: true,
-            };
-          });
-
-          renderBlocks();
-          renderBench();
-
-          if (srcRect) {
-            createdIds.forEach((pid) => {
-              const paxEl = els.benchLayer.querySelector(`[data-pax-id="${pid}"]`);
-              if (!paxEl) return;
-              const destRect = paxEl.getBoundingClientRect();
-              const r = Number(paxEl.dataset.row);
-              const dx = srcRect.left + srcRect.width / 2 - (destRect.left + destRect.width / 2);
-              const dy = srcRect.top + srcRect.height / 2 - (destRect.top + destRect.height / 2);
-
-              paxEl.classList.add('is-dragging');
-              paxEl.style.transform = `translate3d(${ch.col * cellSize + dx}px, ${r * cellSize + dy}px, 0) scale(0.82)`;
-              void paxEl.offsetWidth;
-              paxEl.classList.remove('is-dragging');
-              paxEl.classList.add('is-boarding');
-              paxEl.style.transform = `translate3d(${ch.col * cellSize}px, ${r * cellSize}px, 0)`;
-              setTimeout(() => paxEl.classList.remove('is-boarding'), 340);
-            });
-          }
-
-          sfx.seat();
-          bumpCar();
-          flashGuide('🪑', '席が空いて立ち客が着席！通路が開いたぞ！', 'success', 1900);
-          seatedAny = true;
-          changed = true;
-          await delay(300);
-          break;
-        }
-        if (changed) break;
+    try {
+      if (ctx.captureEl?.hasPointerCapture?.(e.pointerId)) {
+        ctx.captureEl.releasePointerCapture(e.pointerId);
       }
+      if (els.carGridWrap.hasPointerCapture?.(e.pointerId)) {
+        els.carGridWrap.releasePointerCapture(e.pointerId);
+      }
+    } catch (_) {
+      // ignore
     }
 
-    return seatedAny;
+    if (ctx.kind !== 'bench') return;
+
+    els.benchLayer.querySelectorAll('.bench-pax.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
+
+    if (e.type === 'pointerup' && ctx.mode === 'pull' && ctx.pullReady && ctx.canPullOut) {
+      await executeBenchPullOut(ctx.side, ctx.row, ctx.aisleCol);
+      return;
+    }
+
+    if (e.type === 'pointerup' && ctx.lastSteps > 0 && ctx.lastDir !== 0) {
+      await executeBenchPush(ctx.side, ctx.row, ctx.lastDir, ctx.lastSteps);
+    } else {
+      renderBench();
+    }
+  }
+
+  async function executeBenchPush(side, row, dir, steps) {
+    if (isAnimating || stageEnded) return;
+    const benchArr = side === 'left' ? state.leftBench : state.rightBench;
+    const range = getBenchPushRange(benchArr, row);
+    if (!range) return;
+    const maxDist = dir < 0 ? range.upEmpties : range.downEmpties;
+    const dist = Math.min(steps, maxDist);
+    if (dist <= 0) return;
+
+    isAnimating = true;
+    undoStack.push(cloneState(state));
+    state.moves += 1;
+
+    const group = dir < 0 ? range.upGroup : range.downGroup;
+    if (side === 'left') {
+      state.leftBench = applyBenchGroupMove(state.leftBench, group, dir, dist);
+    } else {
+      state.rightBench = applyBenchGroupMove(state.rightBench, group, dir, dist);
+    }
+
+    sfx.whoosh();
+    renderHeader();
+    renderDoorsAndFloor();
+    renderBench();
+
+    await delay(180);
+    await checkAndAnimateBenchClears();
+    isAnimating = false;
+    renderHeader();
+    checkStageClear();
+  }
+
+  async function executeBenchPullOut(side, row, aisleCol) {
+    if (isAnimating || stageEnded) return;
+    const benchArr = side === 'left' ? state.leftBench : state.rightBench;
+    const pax = benchArr[row];
+    if (!pax || pax.kind === 'fixed') return;
+    if (state.pieces.some((p) => p.pos[0] === aisleCol && p.pos[1] === row)) return;
+
+    isAnimating = true;
+    undoStack.push(cloneState(state));
+    state.moves += 1;
+
+    benchArr[row] = null;
+    state.pieces.push({
+      id: `pc_${nextUid++}`,
+      kind: 'P',
+      color: pax.color,
+      pos: [aisleCol, row],
+      bags: 0,
+      justPopped: true,
+    });
+
+    sfx.seat();
+    renderHeader();
+    renderDoorsAndFloor();
+    renderBench();
+    syncPiecesDom();
+    spawnBubble(aisleCol, row, '通路へ!', true);
+
+    await delay(170);
+    isAnimating = false;
   }
 
   // ================= ヒント用ミニA*ソルバー =================
   function computeBestNextHint() {
-    const cfg = STAGES[currentStageIdx];
-    const rowsL = cfg.leftBench.rows;
-    const rowsR = cfg.rightBench.rows;
-    const doorMap = getDoorMap();
-    const seatCells = getSeatCellsSet();
+    const doorsMap = getDoorsMap();
 
-    const simplifyBench = (bMap, rows) => {
-      const o = {};
-      rows.forEach((r) => {
-        o[r] = bMap[r] === null ? 0 : bMap[r].kind === 'fixed' ? 2 : 1;
-      });
-      return o;
-    };
+    const simFromSimple = (lb, rb, pieces, dx, dy) => {
+      const f = {};
+      pieces.forEach((p) => { f[`${p.x},${p.y}`] = { ...p }; });
+      const nlb = [...lb];
+      const nrb = [...rb];
 
-    const encode = (lb, rb, blks) => {
-      const l = rowsL.map((r) => lb[r]).join('');
-      const r = rowsR.map((row) => rb[row]).join('');
-      const b = blks
-        .map((x) => `${x.id}:${x.pos[0]},${x.pos[1]}`)
-        .sort()
-        .join('|');
-      return `${l}#${r}#${b}`;
-    };
-
-    const benchTarget = (bObj, rows, needed) => {
-      const runs = [];
-      let cur = [];
-      for (const r of rows) {
-        if (bObj[r] === 0 && (cur.length === 0 || cur[cur.length - 1] === r - 1)) cur.push(r);
-        else {
-          if (cur.length >= 2) runs.push(cur);
-          cur = bObj[r] === 0 ? [r] : [];
+      const hasBag = (color) => Object.values(f).some((v) => v && v.kind === 'B' && v.color === color);
+      const seatAllowed = (arr, r, col) => {
+        if (arr[r] !== null) return false;
+        const hasSame = arr.some((v) => v === col);
+        const prev = r > 0 ? arr[r - 1] : null;
+        const next = r < ROWS - 1 ? arr[r + 1] : null;
+        return hasSame ? prev === col || next === col : prev === null && next === null;
+      };
+      const clear4 = (arr) => {
+        const out = [...arr];
+        let i = 0;
+        while (i < ROWS) {
+          if (out[i] && out[i] !== 'fixed') {
+            let j = i;
+            while (j < ROWS && out[j] === out[i]) j++;
+            if (j - i >= 4) for (let k = i; k < j; k++) out[k] = null;
+            i = j;
+          } else i++;
         }
-      }
-      if (cur.length >= 2) runs.push(cur);
-      if (!runs.length) return null;
-      return needed === 1 ? [runs[0][0]] : [runs[0][0], runs[0][1]];
-    };
+        return out;
+      };
 
-    const autoSeatSim = (lb, rb, blks) => {
-      const nlb = { ...lb };
-      const nrb = { ...rb };
-      let nblks = blks.map((x) => ({ ...x, pos: [...x.pos] }));
-      let loop = true;
-      while (loop) {
-        loop = false;
-        for (const sk of nblks.filter((b) => b.kind === 'seeker')) {
-          const tL = benchTarget(nlb, rowsL, sk.cells.length);
-          if (tL) {
-            tL.forEach((rr) => { nlb[rr] = 1; });
-            nblks = nblks.filter((b) => b.id !== sk.id);
-            loop = true;
-            break;
-          }
-          const tR = benchTarget(nrb, rowsR, sk.cells.length);
-          if (tR) {
-            tR.forEach((rr) => { nrb[rr] = 1; });
-            nblks = nblks.filter((b) => b.id !== sk.id);
-            loop = true;
-            break;
-          }
-        }
-      }
-      return [nlb, nrb, nblks];
-    };
+      const xs = dx > 0 ? [3, 2, 1] : [1, 2, 3];
+      const ys = dy > 0 ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+      const order = [];
+      if (dy !== 0) for (const y of ys) for (const x of xs) order.push([x, y]);
+      else for (const x of xs) for (const y of ys) order.push([x, y]);
 
-    const reachable = (blk, blks) => {
-      const occ = new Set(seatCells);
-      for (const ob of blks) {
-        if (ob.id === blk.id) continue;
-        for (const [dc, dr] of ob.cells) occ.add(`${ob.pos[0] + dc},${ob.pos[1] + dr}`);
-      }
-      const start = `${blk.pos[0]},${blk.pos[1]}`;
-      const q = [[blk.pos[0], blk.pos[1]]];
-      const seen = new Set([start]);
-      const exits = [];
-      const moves = [];
-      while (q.length) {
-        const [cx, cy] = q.shift();
-        if (blk.kind === 'exit') {
-          let hit = null;
-          for (const [dc, dr] of blk.cells) {
-            const list = doorMap.get(`${cx + dc},${cy + dr}`);
-            const d = list?.find((x) => x.color === blk.color);
-            if (d) { hit = d; break; }
-          }
-          if (hit) {
-            exits.push([cx, cy]);
-            continue;
-          }
-        }
-        if (cx !== blk.pos[0] || cy !== blk.pos[1]) moves.push([cx, cy]);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = cx + dx;
-          const ny = cy + dy;
-          const k = `${nx},${ny}`;
-          if (seen.has(k)) continue;
-          let ok = true;
-          for (const [dc, dr] of blk.cells) {
-            const tx = nx + dc;
-            const ty = ny + dr;
-            if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS || occ.has(`${tx},${ty}`)) {
-              ok = false;
+      const merged = new Set();
+      let moved = false;
+      for (const [sx, sy] of order) {
+        const pc = f[`${sx},${sy}`];
+        if (!pc) continue;
+        let cx = sx;
+        let cy = sy;
+        while (true) {
+          if (pc.kind === 'P') {
+            if (dy === -1 && cy === 0 && doorsMap.get(`${cx},0,top`)?.color === pc.color && !hasBag(pc.color)) {
+              delete f[`${cx},${cy}`];
+              moved = true;
+              break;
+            }
+            if (dy === 1 && cy === ROWS - 1 && doorsMap.get(`${cx},${ROWS - 1},bottom`)?.color === pc.color && !hasBag(pc.color)) {
+              delete f[`${cx},${cy}`];
+              moved = true;
               break;
             }
           }
-          if (ok) {
-            seen.add(k);
-            q.push([nx, ny]);
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (ny < 0 || ny >= ROWS || nx < 1 || nx > 3) {
+            if (pc.kind === 'P' && dx === -1 && cx === 1 && seatAllowed(nlb, cy, pc.color)) {
+              nlb[cy] = pc.color;
+              delete f[`${cx},${cy}`];
+              moved = true;
+            } else if (pc.kind === 'P' && dx === 1 && cx === 3 && seatAllowed(nrb, cy, pc.color)) {
+              nrb[cy] = pc.color;
+              delete f[`${cx},${cy}`];
+              moved = true;
+            }
+            break;
+          }
+          const tgt = f[`${nx},${ny}`];
+          if (!tgt) {
+            f[`${nx},${ny}`] = pc;
+            delete f[`${cx},${cy}`];
+            cx = nx;
+            cy = ny;
+            pc.x = cx;
+            pc.y = cy;
+            moved = true;
+          } else {
+            const mk = `${nx},${ny}`;
+            if (!merged.has(mk)) {
+              if (pc.kind === 'P' && tgt.kind === 'B' && pc.color === tgt.color) {
+                delete f[`${cx},${cy}`];
+                tgt.kind = 'P';
+                merged.add(mk);
+                moved = true;
+                break;
+              }
+              if (pc.kind === 'B' && tgt.kind === 'P' && pc.color === tgt.color) {
+                delete f[`${cx},${cy}`];
+                merged.add(mk);
+                moved = true;
+                break;
+              }
+              if (pc.kind === 'B' && tgt.kind === 'B' && pc.color === tgt.color) {
+                delete f[`${cx},${cy}`];
+                merged.add(mk);
+                moved = true;
+                break;
+              }
+              if (pc.kind === 'K' && tgt.kind === 'K') {
+                delete f[`${cx},${cy}`];
+                merged.add(mk);
+                moved = true;
+                break;
+              }
+            }
+            break;
           }
         }
       }
-      return { exits, moves };
+      return {
+        lb: clear4(nlb),
+        rb: clear4(nrb),
+        pieces: Object.values(f),
+        moved,
+      };
     };
 
-    const lb0 = simplifyBench(state.leftBench, rowsL);
-    const rb0 = simplifyBench(state.rightBench, rowsR);
-    const blks0 = state.blocks.map((b) => ({
-      id: b.id,
-      kind: b.kind,
-      color: b.color,
-      cells: b.cells,
-      pos: [...b.pos],
-    }));
+    const simplifyBench = (arr) => arr.map((c) => (!c ? null : c.kind === 'fixed' ? 'fixed' : c.color));
+    const lb0 = simplifyBench(state.leftBench);
+    const rb0 = simplifyBench(state.rightBench);
+    const pcs0 = state.pieces.map((p) => ({ kind: p.kind, color: p.color, x: p.pos[0], y: p.pos[1] }));
 
-    const heap = [{ lb: lb0, rb: rb0, blks: blks0, firstAction: null, d: 0, cost: 0 }];
-    const heapPush = (item) => {
+    const encode = (lb, rb, pcs) =>
+      `${lb.map((v) => v || '_').join(',')}#${rb.map((v) => v || '_').join(',')}#${pcs
+        .map((p) => `${p.kind}${p.color[0]}@${p.x},${p.y}`)
+        .sort()
+        .join('|')}`;
+
+    const heur = (lb, rb, pcs) => {
+      const fCnt = pcs.filter((p) => p.kind === 'P' || p.kind === 'B').length;
+      const bCnt = lb.filter((v) => v && v !== 'fixed').length + rb.filter((v) => v && v !== 'fixed').length;
+      return fCnt * 1.4 + bCnt * 0.55;
+    };
+
+    const heap = [{ lb: lb0, rb: rb0, pieces: pcs0, d: 0, cost: heur(lb0, rb0, pcs0), first: null }];
+    const pushHeap = (item) => {
       heap.push(item);
-      let idx = heap.length - 1;
-      while (idx > 0) {
-        const parent = (idx - 1) >> 1;
-        if (heap[parent].cost <= heap[idx].cost) break;
-        [heap[parent], heap[idx]] = [heap[idx], heap[parent]];
-        idx = parent;
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p].cost <= heap[i].cost) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
       }
     };
-    const heapPop = () => {
+    const popHeap = () => {
       const top = heap[0];
       const last = heap.pop();
-      if (heap.length > 0) {
+      if (heap.length) {
         heap[0] = last;
-        let idx = 0;
-        const len = heap.length;
+        let i = 0;
         while (true) {
-          let smallest = idx;
-          const l = idx * 2 + 1;
-          const r = idx * 2 + 2;
-          if (l < len && heap[l].cost < heap[smallest].cost) smallest = l;
-          if (r < len && heap[r].cost < heap[smallest].cost) smallest = r;
-          if (smallest === idx) break;
-          [heap[idx], heap[smallest]] = [heap[smallest], heap[idx]];
-          idx = smallest;
+          let s = i;
+          const l = i * 2 + 1;
+          const r = i * 2 + 2;
+          if (l < heap.length && heap[l].cost < heap[s].cost) s = l;
+          if (r < heap.length && heap[r].cost < heap[s].cost) s = r;
+          if (s === i) break;
+          [heap[i], heap[s]] = [heap[s], heap[i]];
+          i = s;
         }
       }
       return top;
     };
 
-    const visited = new Set([encode(lb0, rb0, blks0)]);
-    let steps = 0;
+    const visited = new Set([encode(lb0, rb0, pcs0)]);
+    let explored = 0;
 
-    while (heap.length && steps < 30000) {
-      const cur = heapPop();
-      steps++;
+    while (heap.length && explored < 25000) {
+      const cur = popHeap();
+      explored++;
 
-      if (cur.blks.every((b) => b.kind !== 'exit')) {
-        return cur.firstAction;
-      }
-      if (cur.d >= 10) continue;
+      const doneFloor = cur.pieces.every((p) => p.kind === 'K');
+      const doneBench =
+        cur.lb.every((v) => !v || v === 'fixed') && cur.rb.every((v) => !v || v === 'fixed');
+      if (doneFloor && doneBench) return cur.first;
+      if (cur.d >= 11) continue;
 
-      const calcCost = (d, blks) => {
-        let remExit = 0;
-        let remSeek = 0;
-        for (const x of blks) {
-          if (x.kind === 'exit') remExit++;
-          else if (x.kind === 'seeker') remSeek++;
-        }
-        return d + remExit * 1.5 + remSeek * 0.5;
-      };
-
-      // 1. Exits
-      for (const blk of cur.blks) {
-        if (blk.kind !== 'exit') continue;
-        const { exits } = reachable(blk, cur.blks);
-        if (exits.length) {
-          const nblks = cur.blks.filter((x) => x.id !== blk.id);
-          const key = encode(cur.lb, cur.rb, nblks);
-          if (!visited.has(key)) {
-            visited.add(key);
-            heapPush({
-              lb: cur.lb,
-              rb: cur.rb,
-              blks: nblks,
-              d: cur.d + 1,
-              cost: calcCost(cur.d + 1, nblks),
-              firstAction: cur.firstAction || {
-                type: 'block',
-                id: blk.id,
-                msg: `${COLOR_LABELS[blk.color]}グループを同じ色のドアへ滑らせよう！`,
-              },
-            });
-          }
+      // 4 slides
+      for (const [label, arrow, dx, dy] of [
+        ['上', '▲ 上へ', 0, -1],
+        ['下', '▼ 下へ', 0, 1],
+        ['左', '◀ 左へ', -1, 0],
+        ['右', '▶ 右へ', 1, 0],
+      ]) {
+        const res = simFromSimple(cur.lb, cur.rb, cur.pieces, dx, dy);
+        if (!res.moved) continue;
+        const k = encode(res.lb, res.rb, res.pieces);
+        if (!visited.has(k)) {
+          visited.add(k);
+          pushHeap({
+            lb: res.lb,
+            rb: res.rb,
+            pieces: res.pieces,
+            d: cur.d + 1,
+            cost: cur.d + 1 + heur(res.lb, res.rb, res.pieces),
+            first: cur.first || {
+              type: 'slide',
+              arrow,
+              msg: `通路を${label}へスワイプしよう！`,
+            },
+          });
         }
       }
 
-      // 2. Bench pushes
-      for (const [side, bObj, rows] of [['left', cur.lb, rowsL], ['right', cur.rb, rowsR]]) {
-        for (const r of rows) {
-          if (bObj[r] !== 1) continue;
+      // Bench pushes
+      for (const [side, arr] of [['left', cur.lb], ['right', cur.rb]]) {
+        for (let r = 0; r < ROWS; r++) {
+          if (!arr[r] || arr[r] === 'fixed') continue;
           for (const step of [-1, 1]) {
             const grp = [r];
             let p = r + step;
-            while (rows.includes(p) && bObj[p] === 1) {
+            while (p >= 0 && p < ROWS && arr[p] && arr[p] !== 'fixed') {
               grp.push(p);
               p += step;
             }
             let emp = 0;
-            while (rows.includes(p) && bObj[p] === 0) {
+            while (p >= 0 && p < ROWS && arr[p] === null) {
               emp++;
               p += step;
             }
             for (let dist = 1; dist <= emp; dist++) {
-              const nb = { ...bObj };
-              grp.forEach((gr) => { nb[gr] = 0; });
-              grp.forEach((gr) => { nb[gr + step * dist] = 1; });
-              const [nlb, nrb, nblks] =
-                side === 'left'
-                  ? autoSeatSim(nb, cur.rb, cur.blks)
-                  : autoSeatSim(cur.lb, nb, cur.blks);
-              const key = encode(nlb, nrb, nblks);
-              if (!visited.has(key)) {
-                visited.add(key);
-                heapPush({
+              const narr = [...arr];
+              const vals = grp.map((g) => narr[g]);
+              grp.forEach((g) => { narr[g] = null; });
+              grp.forEach((g, idx) => { narr[g + step * dist] = vals[idx]; });
+              // clear4 inline
+              let i = 0;
+              while (i < ROWS) {
+                if (narr[i] && narr[i] !== 'fixed') {
+                  let j = i;
+                  while (j < ROWS && narr[j] === narr[i]) j++;
+                  if (j - i >= 4) for (let m = i; m < j; m++) narr[m] = null;
+                  i = j;
+                } else i++;
+              }
+              const nlb = side === 'left' ? narr : cur.lb;
+              const nrb = side === 'right' ? narr : cur.rb;
+              const k = encode(nlb, nrb, cur.pieces);
+              if (!visited.has(k)) {
+                visited.add(k);
+                pushHeap({
                   lb: nlb,
                   rb: nrb,
-                  blks: nblks,
+                  pieces: cur.pieces,
                   d: cur.d + 1,
-                  cost: calcCost(cur.d + 1, nblks),
-                  firstAction: cur.firstAction || {
+                  cost: cur.d + 1 + heur(nlb, nrb, cur.pieces),
+                  first: cur.first || {
                     type: 'bench',
                     side,
                     row: r,
-                    msg: `${side === 'left' ? '左' : '右'}ベンチを${step < 0 ? '上' : '下'}へ詰めて空席を作ろう！`,
+                    msg: `${side === 'left' ? '左' : '右'}ベンチを${step < 0 ? '上' : '下'}へ詰めよう！`,
                   },
                 });
               }
@@ -1293,27 +1626,32 @@
         }
       }
 
-      // 3. Non-exit moves（固定荷物はスキップ）
-      for (let i = 0; i < cur.blks.length; i++) {
-        const blk = cur.blks[i];
-        if (blk.kind === 'obstacle') continue;
-        const { moves } = reachable(blk, cur.blks);
-        for (const [nx, ny] of moves) {
-          const nblks = cur.blks.map((x) => ({ ...x, pos: [...x.pos] }));
-          nblks[i].pos = [nx, ny];
-          const key = encode(cur.lb, cur.rb, nblks);
-          if (!visited.has(key)) {
-            visited.add(key);
-            heapPush({
-              lb: cur.lb,
-              rb: cur.rb,
-              blks: nblks,
+      // Pull outs
+      for (const [side, arr, aisleCol] of [['left', cur.lb, 1], ['right', cur.rb, 3]]) {
+        for (let r = 0; r < ROWS; r++) {
+          const v = arr[r];
+          if (!v || v === 'fixed') continue;
+          if (cur.pieces.some((p) => p.x === aisleCol && p.y === r)) continue;
+          const narr = [...arr];
+          narr[r] = null;
+          const npcs = cur.pieces.map((p) => ({ ...p }));
+          npcs.push({ kind: 'P', color: v, x: aisleCol, y: r });
+          const nlb = side === 'left' ? narr : cur.lb;
+          const nrb = side === 'right' ? narr : cur.rb;
+          const k = encode(nlb, nrb, npcs);
+          if (!visited.has(k)) {
+            visited.add(k);
+            pushHeap({
+              lb: nlb,
+              rb: nrb,
+              pieces: npcs,
               d: cur.d + 1,
-              cost: calcCost(cur.d + 1, nblks),
-              firstAction: cur.firstAction || {
-                type: 'block',
-                id: blk.id,
-                msg: `${blk.kind === 'seeker' ? '席待ち客' : COLOR_LABELS[blk.color] + 'グループ'}を動かして道を開けよう！`,
+              cost: cur.d + 1 + heur(nlb, nrb, npcs) + 0.4,
+              first: cur.first || {
+                type: 'bench',
+                side,
+                row: r,
+                msg: `${side === 'left' ? '左' : '右'}ベンチの客を通路へ引き出そう！`,
               },
             });
           }
@@ -1326,377 +1664,36 @@
 
   function showHint() {
     if (isAnimating || stageEnded) return;
+    els.fxLayer.querySelectorAll('.hint-arrow-overlay').forEach((el) => el.remove());
+
     const hint = computeBestNextHint();
     if (!hint) {
       flashGuide('🔄', '少し手詰まりかも？「戻す」か「最初」を試してみて！', 'alert', 2200);
       return;
     }
+
     hintTarget = hint;
     sfx.tap();
     flashGuide('💡', hint.msg, 'success', 2600);
     renderBench();
-    renderBlocks();
-  }
 
-  // ================= ポインター操作（通路ブロック＆ベンチ） =================
-  function onBoardPointerDown(e) {
-    if (isAnimating || stageEnded) return;
-
-    const benchEl = e.target.closest('.bench-pax');
-    if (benchEl) {
-      handleBenchPointerDown(e, benchEl);
-      return;
-    }
-
-    const blockCell = e.target.closest('.block-cell');
-    if (blockCell) {
-      handleBlockPointerDown(e, blockCell);
+    if (hint.type === 'slide') {
+      const ov = document.createElement('div');
+      ov.className = 'hint-arrow-overlay';
+      ov.textContent = hint.arrow;
+      els.fxLayer.appendChild(ov);
+      setTimeout(() => ov.remove(), 2200);
     }
   }
 
-  function handleBenchPointerDown(e, paxEl) {
-    sfx.init();
-    e.preventDefault();
-
-    const side = paxEl.dataset.side;
-    const row = Number(paxEl.dataset.row);
-    const benchMap = side === 'left' ? state.leftBench : state.rightBench;
-    const pax = benchMap[row];
-    if (!pax) return;
-
-    if (pax.kind === 'fixed') {
-      sfx.bump();
-      paxEl.classList.remove('shake-locked');
-      void paxEl.offsetWidth;
-      paxEl.classList.add('shake-locked');
-      flashGuide('💤', '爆睡中！この人は動かせないよ！', 'alert');
-      return;
-    }
-
-    const rowsList = getSeatRows(side);
-    const range = getBenchPushRange(benchMap, rowsList, row);
-    if (!range || (range.upEmpties === 0 && range.downEmpties === 0)) {
-      sfx.bump();
-      paxEl.classList.remove('shake-locked');
-      void paxEl.offsetWidth;
-      paxEl.classList.add('shake-locked');
-      flashGuide('🚧', 'ベンチが詰まっていて動かせないよ！', 'alert');
-      return;
-    }
-
-    hintTarget = null;
-    activeDrag = {
-      kind: 'bench',
-      pointerId: e.pointerId,
-      captureEl: paxEl,
-      side,
-      row,
-      colIdx: side === 'left' ? 0 : 4,
-      startY: e.clientY,
-      range,
-      snapshot: cloneState(state),
-      lastSteps: 0,
-      lastDir: 0,
-    };
-
-    try {
-      paxEl.setPointerCapture(e.pointerId);
-    } catch (_) {
-      // ignore
-    }
-  }
-
-  function handleBlockPointerDown(e, cellEl) {
-    sfx.init();
-    e.preventDefault();
-
-    const blockId = cellEl.dataset.blockId;
-    const blk = state.blocks.find((b) => b.id === blockId);
-    if (!blk) return;
-
-    const groupEl = els.blockLayer.querySelector(`[data-block-id="${blockId}"]`);
-    if (blk.kind === 'obstacle') {
-      sfx.bump();
-      if (groupEl) {
-        groupEl.classList.remove('shake-locked');
-        void groupEl.offsetWidth;
-        groupEl.classList.add('shake-locked');
-      }
-      flashGuide('🧳', '大きな荷物は動かせないよ！迂回しよう', 'alert');
-      return;
-    }
-
-    hintTarget = null;
-    document.querySelectorAll('.is-hint-target').forEach((el) => el.classList.remove('is-hint-target'));
-
-    if (blk.kind === 'exit') {
-      document
-        .querySelectorAll(`.door-gate[data-door-color="${blk.color}"]`)
-        .forEach((d) => d.classList.add('is-active-door'));
-    }
-
-    groupEl?.classList.add('is-dragging');
-    try {
-      cellEl.setPointerCapture(e.pointerId);
-    } catch (_) {
-      // ignore
-    }
-
-    activeDrag = {
-      kind: 'block',
-      pointerId: e.pointerId,
-      captureEl: cellEl,
-      groupEl,
-      block: blk,
-      origPos: [...blk.pos],
-      startX: e.clientX,
-      startY: e.clientY,
-      lastX: e.clientX,
-      lastY: e.clientY,
-      lastTime: performance.now(),
-      vx: 0,
-      vy: 0,
-      snapshot: cloneState(state),
-      exited: false,
-    };
-  }
-
-  function onBoardPointerMove(e) {
-    if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
-    e.preventDefault();
-
-    if (activeDrag.kind === 'bench') {
-      updateBenchDrag(e);
-    } else if (activeDrag.kind === 'block') {
-      updateBlockDrag(e);
-    }
-  }
-
-  function updateBenchDrag(e) {
-    const { side, colIdx, startY, range } = activeDrag;
-    const dy = e.clientY - startY;
-    const benchMap = side === 'left' ? state.leftBench : state.rightBench;
-
-    let dir = 0;
-    let maxDist = 0;
-    let group = [];
-    if (dy < 0 && range.upEmpties > 0) {
-      dir = -1;
-      maxDist = range.upEmpties;
-      group = range.upGroup;
-    } else if (dy > 0 && range.downEmpties > 0) {
-      dir = 1;
-      maxDist = range.downEmpties;
-      group = range.downGroup;
-    }
-
-    const visualDy =
-      dir === 0
-        ? Math.max(-6, Math.min(6, dy * 0.18))
-        : dir < 0
-        ? Math.max(dy, -maxDist * cellSize)
-        : Math.min(dy, maxDist * cellSize);
-
-    // グループ全員を一緒に滑らかに動かす
-    els.benchLayer.querySelectorAll(`.bench-pax.is-${side}`).forEach((el) => {
-      const r = Number(el.dataset.row);
-      if (group.includes(r)) {
-        el.classList.add('is-dragging');
-        el.style.transform = `translate3d(${colIdx * cellSize}px, ${r * cellSize + visualDy}px, 0)`;
-      } else {
-        el.classList.remove('is-dragging');
-        el.style.transform = `translate3d(${colIdx * cellSize}px, ${r * cellSize}px, 0)`;
-      }
-    });
-
-    const threshold = Math.min(18, cellSize * 0.3);
-    let steps = 0;
-    if (dir !== 0 && Math.abs(dy) >= threshold) {
-      steps = Math.min(maxDist, Math.max(1, Math.round(Math.abs(dy) / cellSize)));
-    }
-
-    if (steps !== activeDrag.lastSteps || dir !== activeDrag.lastDir) {
-      activeDrag.lastSteps = steps;
-      activeDrag.lastDir = dir;
-      if (steps > 0) {
-        const simBench = applyBenchGroupMove(benchMap, group, dir, steps);
-        showSeatPreview(side, simBench);
-      } else {
-        clearSeatPreviews();
-      }
-    }
-  }
-
-  function updateBlockDrag(e) {
-    const ctx = activeDrag;
-    const blk = ctx.block;
-    const now = performance.now();
-    const dt = Math.max(8, now - ctx.lastTime);
-    ctx.vx = (e.clientX - ctx.lastX) / dt;
-    ctx.vy = (e.clientY - ctx.lastY) / dt;
-    ctx.lastX = e.clientX;
-    ctx.lastY = e.clientY;
-    ctx.lastTime = now;
-
-    const targetFx = ctx.origPos[0] + (e.clientX - ctx.startX) / cellSize;
-    const targetFy = ctx.origPos[1] + (e.clientY - ctx.startY) / cellSize;
-
-    // 連続ステップ滑走（壁をすり抜けず、角はスムーズに回り込む）
-    for (let step = 0; step < 8; step++) {
-      const dx = targetFx - blk.pos[0];
-      const dy = targetFy - blk.pos[1];
-      const stepX = Math.abs(dx) >= 0.44 ? Math.sign(dx) : 0;
-      const stepY = Math.abs(dy) >= 0.44 ? Math.sign(dy) : 0;
-      if (stepX === 0 && stepY === 0) break;
-
-      let moved = false;
-      const tryAxes =
-        Math.abs(dx) >= Math.abs(dy)
-          ? [
-              [stepX, 0],
-              [0, stepY],
-            ]
-          : [
-              [0, stepY],
-              [stepX, 0],
-            ];
-
-      for (const [ax, ay] of tryAxes) {
-        if (ax === 0 && ay === 0) continue;
-        const nx = blk.pos[0] + ax;
-        const ny = blk.pos[1] + ay;
-        if (canPlaceBlock(blk, nx, ny)) {
-          blk.pos[0] = nx;
-          blk.pos[1] = ny;
-          moved = true;
-          sfx.glideTick();
-          break;
-        }
-      }
-
-      if (!moved) break;
-
-      const hitDoor = findMatchingDoorAt(blk, blk.pos[0], blk.pos[1]);
-      if (hitDoor) {
-        completeBlockExit(ctx, hitDoor);
-        return;
-      }
-    }
-
-    // 引っかかり感（わずかなスプリング追従）
-    const resX = Math.max(-7, Math.min(7, (targetFx - blk.pos[0]) * cellSize * 0.18));
-    const resY = Math.max(-7, Math.min(7, (targetFy - blk.pos[1]) * cellSize * 0.18));
-    if (ctx.groupEl) {
-      ctx.groupEl.style.transform = `translate3d(${blk.pos[0] * cellSize + resX}px, ${
-        blk.pos[1] * cellSize + resY
-      }px, 0)`;
-    }
-  }
-
-  async function completeBlockExit(ctx, door) {
-    ctx.exited = true;
-    const blk = ctx.block;
-    finishPointerCleanup(ctx);
-    activeDrag = null;
-
-    undoStack.push(ctx.snapshot);
-    state.moves += 1;
-    state.blocks = state.blocks.filter((b) => b.id !== blk.id);
-    renderHeader();
-
-    await animateExitBlock(blk, door);
-    renderHeader();
-    checkStageClear();
-  }
-
-  function finishPointerCleanup(ctx) {
-    document
-      .querySelectorAll('.door-gate.is-active-door')
-      .forEach((d) => d.classList.remove('is-active-door'));
-    clearSeatPreviews();
-    try {
-      if (ctx.captureEl?.hasPointerCapture?.(ctx.pointerId)) {
-        ctx.captureEl.releasePointerCapture(ctx.pointerId);
-      }
-    } catch (_) {
-      // ignore
-    }
-  }
-
-  async function onBoardPointerUp(e) {
-    if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
-    const ctx = activeDrag;
-    activeDrag = null;
-    finishPointerCleanup(ctx);
-
-    if (ctx.kind === 'bench') {
-      els.benchLayer.querySelectorAll('.bench-pax.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
-
-      if (e.type === 'pointerup' && ctx.lastSteps > 0 && ctx.lastDir !== 0) {
-        isAnimating = true;
-        undoStack.push(ctx.snapshot);
-        state.moves += 1;
-
-        const group = ctx.lastDir < 0 ? ctx.range.upGroup : ctx.range.downGroup;
-        if (ctx.side === 'left') {
-          state.leftBench = applyBenchGroupMove(state.leftBench, group, ctx.lastDir, ctx.lastSteps);
-        } else {
-          state.rightBench = applyBenchGroupMove(state.rightBench, group, ctx.lastDir, ctx.lastSteps);
-        }
-
-        sfx.slide();
-        renderHeader();
-        renderBench();
-        await delay(175);
-        await processAutoSeating();
-        isAnimating = false;
-        renderHeader();
-        checkStageClear();
-      } else {
-        renderBench();
-      }
-      return;
-    }
-
-    if (ctx.kind === 'block' && !ctx.exited) {
-      const blk = ctx.block;
-      ctx.groupEl?.classList.remove('is-dragging');
-
-      // フリック（素早いスワイプ）でまだ動いていなければその方向へ端まで滑走！
-      const movedAlready = blk.pos[0] !== ctx.origPos[0] || blk.pos[1] !== ctx.origPos[1];
-      const speed = Math.hypot(ctx.vx, ctx.vy);
-      if (e.type === 'pointerup' && !movedAlready && speed > 0.38) {
-        const ax = Math.abs(ctx.vx) >= Math.abs(ctx.vy) ? Math.sign(ctx.vx) : 0;
-        const ay = ax === 0 ? Math.sign(ctx.vy) : 0;
-        while (canPlaceBlock(blk, blk.pos[0] + ax, blk.pos[1] + ay)) {
-          blk.pos[0] += ax;
-          blk.pos[1] += ay;
-          const hitDoor = findMatchingDoorAt(blk, blk.pos[0], blk.pos[1]);
-          if (hitDoor) {
-            await completeBlockExit(ctx, hitDoor);
-            return;
-          }
-        }
-      }
-
-      if (ctx.groupEl) {
-        ctx.groupEl.style.transform = `translate3d(${blk.pos[0] * cellSize}px, ${blk.pos[1] * cellSize}px, 0)`;
-      }
-
-      if (blk.pos[0] !== ctx.origPos[0] || blk.pos[1] !== ctx.origPos[1]) {
-        undoStack.push(ctx.snapshot);
-        state.moves += 1;
-        sfx.bump();
-        bumpCar();
-        renderHeader();
-      }
-    }
-  }
-
-  // ================= クリア＆ステージ遷移 =================
+  // ================= クリア＆モーダル =================
   function checkStageClear() {
     if (stageEnded || isAnimating) return;
-    if (state.blocks.every((b) => b.kind !== 'exit')) {
+    const floorClear = state.pieces.every((p) => p.kind === 'K');
+    const benchClear =
+      state.leftBench.every((c) => !c || c.kind === 'fixed') &&
+      state.rightBench.every((c) => !c || c.kind === 'fixed');
+    if (floorClear && benchClear) {
       handleStageClear();
     }
   }
@@ -1722,12 +1719,12 @@
 
     const cfg = STAGES[currentStageIdx];
     const used = Math.max(1, state.moves);
-    let earnedStars = 1;
-    if (used <= cfg.parMoves) earnedStars = 3;
-    else if (used <= cfg.parMoves + 2) earnedStars = 2;
+    let earned = 1;
+    if (used <= cfg.parMoves) earned = 3;
+    else if (used <= cfg.parMoves + 2) earned = 2;
 
-    if (earnedStars > (save.stars[cfg.stage] || 0)) {
-      save.stars[cfg.stage] = earnedStars;
+    if (earned > (save.stars[cfg.stage] || 0)) {
+      save.stars[cfg.stage] = earned;
       persistSave();
     }
 
@@ -1737,11 +1734,11 @@
     els.modalTitle.textContent = isLast ? '全路線スッキリ達成！' : '発車オーライ！';
 
     Array.from(els.modalStars.children).forEach((el, idx) => {
-      el.classList.toggle('earned', idx < earnedStars);
+      el.classList.toggle('earned', idx < earned);
     });
 
     els.modalDesc.textContent =
-      earnedStars === 3
+      earned === 3
         ? `${used}手で最短パーフェクトクリア！（★3）`
         : `${used}手でクリア！（★3目標: ${cfg.parMoves}手以内）`;
 
@@ -1775,7 +1772,7 @@
     hintTarget = null;
     isAnimating = false;
     stageEnded = false;
-    activeDrag = null;
+    activePointer = null;
     els.trainCar.classList.remove('is-departing', 'is-bump');
     els.fxLayer.innerHTML = '';
     els.resultModal.hidden = true;
@@ -1791,6 +1788,7 @@
     hintTarget = null;
     stageEnded = false;
     els.trainCar.classList.remove('is-departing');
+    els.fxLayer.innerHTML = '';
     els.resultModal.hidden = true;
     sfx.tap();
     setDefaultGuide();
@@ -1874,14 +1872,45 @@
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !els.stageModal.hidden) els.stageModal.hidden = true;
-      else if (e.key === 'z' || e.key === 'Z') undoLastMove();
-      else if (e.key === 'r' || e.key === 'R') loadStage(currentStageIdx);
-      else if (e.key === 'h' || e.key === 'H') showHint();
+      if (e.key === 'Escape' && !els.stageModal.hidden) {
+        els.stageModal.hidden = true;
+        return;
+      }
+      if (e.key === 'z' || e.key === 'Z') {
+        undoLastMove();
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        loadStage(currentStageIdx);
+        return;
+      }
+      if (e.key === 'h' || e.key === 'H') {
+        showHint();
+        return;
+      }
+
+      if (isAnimating || stageEnded) return;
+      const focusedBench = document.activeElement?.closest?.('.bench-pax');
+      if (focusedBench) {
+        const side = focusedBench.dataset.side;
+        const row = Number(focusedBench.dataset.row);
+        if (e.key === 'ArrowUp') { e.preventDefault(); executeBenchPush(side, row, -1, 1); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); executeBenchPush(side, row, 1, 1); }
+        else if ((side === 'left' && e.key === 'ArrowRight') || (side === 'right' && e.key === 'ArrowLeft')) {
+          e.preventDefault();
+          executeBenchPullOut(side, row, side === 'left' ? 1 : 3);
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); executeFloorSlide(0, -1); }
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); executeFloorSlide(0, 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); executeFloorSlide(-1, 0); }
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); executeFloorSlide(1, 0); }
     });
   }
 
-  window.__DenshaJam = { STAGES, loadStage, getState: () => state };
+  window.__DenshaJamV3 = { STAGES, loadStage, getState: () => state };
 
   bindEvents();
   loadStage(currentStageIdx);

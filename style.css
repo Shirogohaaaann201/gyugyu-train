@@ -1,39 +1,25 @@
 :root {
-  --bg-outer: #151f2d;
   --bg-shell: #f2f6fb;
   --header-bg: #ffffff;
   --text-main: #182334;
   --text-muted: #5a6a80;
 
-  --car-metal: #cbd5e1;
-  --car-metal-dark: #8898ae;
-  --aisle-floor: #d5dce6;
-  --aisle-line: #c1cbd8;
-
+  --aisle-floor: #d6dde7;
   --seat-base: #1b6aa5;
-  --seat-light: #2780c2;
+  --seat-light: #2882c5;
   --seat-dark: #124973;
   --backrest-dark: #0c2f4d;
 
-  /* ブロック＆ドアカラー */
   --c-red: #ef4444;
   --c-red-dark: #b91c1c;
-  --c-red-light: #fca5a5;
-
   --c-blue: #2563eb;
   --c-blue-dark: #1d4ed8;
-  --c-blue-light: #93c5fd;
-
   --c-green: #10b981;
   --c-green-dark: #047857;
-  --c-green-light: #6ee7b7;
-
   --c-yellow: #eab308;
   --c-yellow-dark: #a16207;
-  --c-yellow-light: #fde047;
-
-  --c-seeker: #f97316;
-  --c-seeker-dark: #c2410c;
+  --c-black: #1e293b;
+  --c-black-dark: #0f172a;
 }
 
 *,
@@ -124,20 +110,12 @@ body {
   padding: 5px 10px;
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.03em;
   cursor: pointer;
-  box-shadow: 0 2px 5px rgba(20, 73, 131, 0.28);
   white-space: nowrap;
 }
 
-.stage-pill:active {
-  transform: scale(0.96);
-}
-
-.stage-chevron {
-  font-size: 10px;
-  opacity: 0.85;
-}
+.stage-pill:active { transform: scale(0.96); }
+.stage-chevron { font-size: 10px; opacity: 0.85; }
 
 .header-actions {
   display: flex;
@@ -158,7 +136,6 @@ body {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.1s ease, opacity 0.15s ease;
 }
 
 .icon-btn.btn-hint {
@@ -167,19 +144,9 @@ body {
   color: #92400e;
 }
 
-.icon-btn.icon-only {
-  padding: 4px 7px;
-  font-size: 13px;
-}
-
-.icon-btn:active:not(:disabled) {
-  transform: scale(0.94);
-}
-
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
+.icon-btn.icon-only { padding: 4px 7px; font-size: 13px; }
+.icon-btn:active:not(:disabled) { transform: scale(0.94); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
 
 .header-sub {
   display: flex;
@@ -219,12 +186,7 @@ body {
   padding: 3px 8px;
 }
 
-.moves-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: #2f5487;
-}
-
+.moves-label { font-size: 10px; font-weight: 700; color: #2f5487; }
 .moves-count {
   font-size: 16px;
   font-weight: 900;
@@ -277,7 +239,7 @@ body {
   text-overflow: ellipsis;
 }
 
-/* ================= 2.5D 電車盤面エリア ================= */
+/* ================= 2.5D 電車エリア ================= */
 .train-viewport {
   flex: 1 1 0;
   min-height: 0;
@@ -292,7 +254,7 @@ body {
 .train-car {
   background: linear-gradient(180deg, #cfd8e4 0%, #b8c4d4 100%);
   border-radius: 18px;
-  padding: 5px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -301,18 +263,12 @@ body {
     inset 0 2px 0 rgba(255, 255, 255, 0.85),
     inset 0 -3px 0 #8a99ad;
   border: 2px solid #96a5ba;
-  position: relative;
   max-width: 100%;
   max-height: 100%;
 }
 
-.train-car.is-bump {
-  animation: carBump 0.2s ease;
-}
-
-.train-car.is-departing {
-  animation: carDepart 0.65s cubic-bezier(0.32, 0, 0.67, 0) forwards;
-}
+.train-car.is-bump { animation: carBump 0.18s ease; }
+.train-car.is-departing { animation: carDepart 0.65s cubic-bezier(0.32, 0, 0.67, 0) forwards; }
 
 @keyframes carBump {
   0%, 100% { transform: translate(0, 0); }
@@ -330,17 +286,16 @@ body {
   width: 100%;
   background: linear-gradient(180deg, #aeb9c9, #9aa7b9);
   border-radius: 10px 10px 4px 4px;
-  padding: 3px 18px 0;
+  padding: 3px 16px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  position: relative;
 }
 
 .car-end-bottom {
   border-radius: 4px 4px 10px 10px;
-  padding: 0 18px 4px;
+  padding: 0 16px 4px;
 }
 
 .destination-sign {
@@ -350,7 +305,6 @@ body {
   border-radius: 4px;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.04em;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -369,13 +323,7 @@ body {
   width: 85%;
   height: 4px;
   border-radius: 2px;
-  background: repeating-linear-gradient(
-    -45deg,
-    #facc15,
-    #facc15 6px,
-    #475569 6px,
-    #475569 10px
-  );
+  background: repeating-linear-gradient(-45deg, #facc15, #facc15 6px, #475569 6px, #475569 10px);
   opacity: 0.85;
   margin-top: 2px;
 }
@@ -383,7 +331,7 @@ body {
 .top-door-bar,
 .bottom-door-bar {
   position: relative;
-  height: 14px;
+  height: 16px;
   width: 100%;
 }
 
@@ -391,38 +339,59 @@ body {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  position: relative;
 }
 
-/* 左右外壁と側ドア */
 .side-wall {
-  width: 16px;
-  position: relative;
-  background: linear-gradient(90deg, #8696ab, #a4b2c4);
-  border-top: 1px solid #6b7b90;
-  border-bottom: 1px solid #6b7b90;
+  width: 14px;
+  background: #7f8fa4;
   display: flex;
   flex-direction: column;
+  justify-content: space-evenly;
+  padding: 12px 2px;
+  gap: 12px;
 }
 
-.side-wall-right {
-  background: linear-gradient(270deg, #8696ab, #a4b2c4);
+.window-pane {
+  flex: 1;
+  background: linear-gradient(180deg, #93c5fd 0%, #bfdbfe 55%, #86efac 100%);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: inset 0 0 3px rgba(15, 23, 42, 0.45);
 }
 
-/* ドアゲート（上下左右共通） */
+.scenery-streak {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: sceneryPass 2.6s linear infinite;
+}
+
+.scenery-streak.delay-1 { animation-delay: -0.9s; }
+.scenery-streak.delay-2 { animation-delay: -1.8s; }
+
+@keyframes sceneryPass {
+  0% { transform: translateY(-40px); }
+  100% { transform: translateY(200px); }
+}
+
+/* ドアゲート（上・下壁） */
 .door-gate {
   position: absolute;
+  top: 1px;
+  bottom: 1px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 900;
   color: #fff;
   border-radius: 5px;
   z-index: 6;
   overflow: hidden;
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7), 0 2px 5px rgba(0, 0, 0, 0.35);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.78), 0 2px 5px rgba(0, 0, 0, 0.35);
 }
 
 .door-gate.door-red { background: linear-gradient(135deg, var(--c-red), var(--c-red-dark)); }
@@ -438,59 +407,32 @@ body {
   background: rgba(255, 255, 255, 0.22);
   transition: transform 0.22s ease;
 }
+.door-gate::before { right: 50%; border-right: 1px solid rgba(255, 255, 255, 0.55); }
+.door-gate::after { left: 50%; }
+.door-gate.is-open::before { transform: translateX(-85%); }
+.door-gate.is-open::after { transform: translateX(85%); }
+.door-gate.is-locked { animation: doorShake 0.26s ease; }
 
-.door-gate.door-top::before,
-.door-gate.door-bottom::before {
-  right: 50%;
-  border-right: 1px solid rgba(255, 255, 255, 0.55);
-}
-
-.door-gate.door-top::after,
-.door-gate.door-bottom::after {
-  left: 50%;
-}
-
-.door-gate.door-left::before,
-.door-gate.door-right::before {
-  bottom: 50%;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
-}
-
-.door-gate.door-left::after,
-.door-gate.door-right::after {
-  top: 50%;
-}
-
-.door-gate.is-open.door-top::before,
-.door-gate.is-open.door-bottom::before { transform: translateX(-85%); }
-.door-gate.is-open.door-top::after,
-.door-gate.is-open.door-bottom::after { transform: translateX(85%); }
-
-.door-gate.is-open.door-left::before,
-.door-gate.is-open.door-right::before { transform: translateY(-85%); }
-.door-gate.is-open.door-left::after,
-.door-gate.is-open.door-right::after { transform: translateY(85%); }
-
-.door-gate.is-active-door {
-  box-shadow: 0 0 0 2.5px #fff, 0 0 14px rgba(255, 255, 255, 0.95);
-  filter: brightness(1.18);
-  transform: scale(1.06);
+@keyframes doorShake {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-4px); }
+  70% { transform: translateX(4px); }
 }
 
 .door-arrow {
   position: relative;
   z-index: 2;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-  letter-spacing: 0.04em;
 }
 
-/* ================= 5x8 メイングリッド ================= */
+/* ================= 5x6 メイングリッド ================= */
 .car-grid-wrap {
   position: relative;
   background: var(--aisle-floor);
   overflow: hidden;
   border-top: 2px solid #7d8da3;
   border-bottom: 2px solid #7d8da3;
+  touch-action: none;
 }
 
 .floor-grid {
@@ -498,7 +440,7 @@ body {
   inset: 0;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(8, 1fr);
+  grid-template-rows: repeat(6, 1fr);
 }
 
 .floor-cell {
@@ -507,22 +449,16 @@ body {
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 
-/* 通路の床（ドット・ゴムマット感） */
 .floor-cell.is-aisle {
-  background: linear-gradient(180deg, #d7dee8 0%, #cfd7e2 100%);
+  background: linear-gradient(180deg, #d8dfe9 0%, #cfd7e2 100%);
 }
 
-.floor-cell.is-door-zone {
-  background: linear-gradient(180deg, #dde4ee 0%, #d2dae6 100%);
-}
+.floor-cell.door-glow-red { box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.42); }
+.floor-cell.door-glow-blue { box-shadow: inset 0 0 12px rgba(37, 99, 235, 0.42); }
+.floor-cell.door-glow-green { box-shadow: inset 0 0 12px rgba(16, 185, 129, 0.42); }
+.floor-cell.door-glow-yellow { box-shadow: inset 0 0 12px rgba(234, 179, 8, 0.45); }
 
-/* 座席前のドアカラーマット */
-.floor-cell.door-glow-red { box-shadow: inset 0 0 10px rgba(239, 68, 68, 0.38); }
-.floor-cell.door-glow-blue { box-shadow: inset 0 0 10px rgba(37, 99, 235, 0.38); }
-.floor-cell.door-glow-green { box-shadow: inset 0 0 10px rgba(16, 185, 129, 0.38); }
-.floor-cell.door-glow-yellow { box-shadow: inset 0 0 10px rgba(234, 179, 8, 0.42); }
-
-/* 向かい合わせロングシート（左：右向き／右：左向き） */
+/* 通路側に向かい合うロングシート */
 .floor-cell.is-seat-left {
   background: linear-gradient(90deg, var(--backrest-dark) 0%, var(--seat-dark) 22%, var(--seat-base) 55%, var(--seat-light) 100%);
   border-bottom: 1px solid rgba(8, 28, 48, 0.55);
@@ -547,34 +483,16 @@ body {
   pointer-events: none;
 }
 
-/* 席が2つ空くプレビュー */
-.floor-cell.is-seating-gap {
-  box-shadow: inset 0 0 0 2.5px #34d399, inset 0 0 12px rgba(52, 211, 153, 0.72) !important;
+.floor-cell.is-pull-target {
+  box-shadow: inset 0 0 0 3px #34d399, inset 0 0 14px rgba(52, 211, 153, 0.65);
 }
 
-.floor-cell.is-seating-target::before {
-  content: "座!";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 900;
-  color: #ecfdf5;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-  z-index: 2;
-  animation: pulseSeat 0.45s ease infinite alternate;
+.floor-cell.is-streak-glow {
+  box-shadow: inset 0 0 0 2px rgba(253, 224, 71, 0.85), inset 0 0 12px rgba(250, 204, 21, 0.45) !important;
 }
 
-@keyframes pulseSeat {
-  from { transform: scale(0.9); }
-  to { transform: scale(1.1); }
-}
-
-/* ================= レイヤー共通 ================= */
 .bench-layer,
-.block-layer,
+.piece-layer,
 .fx-layer {
   position: absolute;
   inset: 0;
@@ -582,10 +500,10 @@ body {
 }
 
 .bench-layer { z-index: 4; }
-.block-layer { z-index: 5; }
+.piece-layer { z-index: 5; }
 .fx-layer { z-index: 15; }
 
-/* ================= ロングシート座り客（通路向き！） ================= */
+/* ================= ロングシート座り客（通路向き・色付き！） ================= */
 .bench-pax {
   position: absolute;
   top: 0;
@@ -598,20 +516,9 @@ body {
   will-change: transform;
 }
 
-.bench-pax.is-dragging {
-  transition: none;
-  cursor: grabbing;
-  z-index: 25;
-}
-
-.bench-pax.is-fixed {
-  cursor: not-allowed;
-}
-
-.bench-pax.is-boarding {
-  transition: transform 0.32s cubic-bezier(0.2, 0.95, 0.3, 1.06);
-  z-index: 28;
-}
+.bench-pax.is-dragging { transition: none; cursor: grabbing; z-index: 25; }
+.bench-pax.is-fixed { cursor: not-allowed; }
+.bench-pax.is-boarding { transition: transform 0.24s cubic-bezier(0.2, 0.95, 0.3, 1.06); z-index: 28; }
 
 .bench-pax-inner {
   width: 100%;
@@ -623,36 +530,8 @@ body {
   padding-left: 14%;
 }
 
-/* 右ベンチは左右反転させて左（通路側）向きにする！ */
-.bench-pax.is-right .bench-pax-inner {
-  transform: scaleX(-1);
-}
+.bench-pax.is-right .bench-pax-inner { transform: scaleX(-1); }
 
-.bench-pax.is-dragging .bench-pax-inner {
-  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.42));
-}
-
-.bench-pax.just-seated .bench-pax-inner {
-  animation: seatSquash 0.34s cubic-bezier(0.22, 1.4, 0.36, 1);
-}
-
-@keyframes seatSquash {
-  0% { transform: scale(1.22, 0.82); }
-  55% { transform: scale(0.94, 1.08); }
-  100% { transform: scale(1, 1); }
-}
-
-.bench-pax.is-right.just-seated .bench-pax-inner {
-  animation: seatSquashRight 0.34s cubic-bezier(0.22, 1.4, 0.36, 1);
-}
-
-@keyframes seatSquashRight {
-  0% { transform: scaleX(-1) scale(1.22, 0.82); }
-  55% { transform: scaleX(-1) scale(0.94, 1.08); }
-  100% { transform: scaleX(-1) scale(1, 1); }
-}
-
-/* 通路側へ伸びた膝・足パーツ */
 .seated-legs {
   position: absolute;
   right: 8%;
@@ -675,22 +554,20 @@ body {
   background: #0f172a;
 }
 
-/* 背もたれに背中を預けた肩・胴体（縦長！） */
 .seated-torso {
   position: relative;
   z-index: 2;
-  width: 52%;
+  width: 54%;
   height: 76%;
   border-radius: 9px 11px 11px 9px;
   background: var(--outfit, #38bdf8);
-  border: 1.5px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.32), inset -2px 0 0 rgba(0, 0, 0, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.34), inset -2px 0 0 rgba(0, 0, 0, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* 通路側を向いた顔・頭 */
 .seated-head {
   position: relative;
   width: 68%;
@@ -702,7 +579,6 @@ body {
   overflow: hidden;
 }
 
-/* 背もたれ側（左）に後ろ髪がある＝通路側を向いて座っている！ */
 .seated-head::before {
   content: "";
   position: absolute;
@@ -710,19 +586,21 @@ body {
   bottom: -1px;
   left: -2px;
   width: 50%;
-  background: var(--hair, #26201d);
+  background: #27221f;
   border-radius: 50% 25% 25% 50%;
 }
 
-/* 爆睡サラリーマン（固定客） */
+.bench-pax.color-red { --outfit: linear-gradient(180deg, #f87171, var(--c-red)); }
+.bench-pax.color-blue { --outfit: linear-gradient(180deg, #60a5fa, var(--c-blue)); }
+.bench-pax.color-green { --outfit: linear-gradient(180deg, #34d399, var(--c-green)); }
+.bench-pax.color-yellow { --outfit: linear-gradient(180deg, #fde047, var(--c-yellow)); }
+
 .bench-pax.is-fixed .seated-torso {
   background: linear-gradient(180deg, #475569, #334155);
   border-color: rgba(148, 163, 184, 0.55);
 }
 
-.bench-pax.is-fixed .seated-head {
-  transform: translateX(10%) rotate(-18deg);
-}
+.bench-pax.is-fixed .seated-head { transform: translateX(10%) rotate(-18deg); }
 
 .bench-zzz {
   position: absolute;
@@ -736,19 +614,14 @@ body {
   animation: floatZzz 1.7s ease-in-out infinite;
 }
 
-.bench-pax.is-right .bench-zzz {
-  transform: scaleX(-1);
-}
+.bench-pax.is-right .bench-zzz { transform: scaleX(-1); }
 
 @keyframes floatZzz {
   0%, 100% { opacity: 0.7; }
   50% { opacity: 1; }
 }
 
-.bench-pax.shake-locked .bench-pax-inner,
-.block-group.shake-locked {
-  animation: lockedShake 0.28s ease;
-}
+.bench-pax.shake-locked .bench-pax-inner { animation: lockedShake 0.28s ease; }
 
 @keyframes lockedShake {
   0%, 100% { margin-left: 0; }
@@ -757,104 +630,52 @@ body {
   75% { margin-left: -2px; }
 }
 
-/* 乗客服カラー */
-.pax-v0 { --outfit: linear-gradient(180deg, #38bdf8, #0284c7); --hair: #27221f; }
-.pax-v1 { --outfit: linear-gradient(180deg, #fb7185, #e11d48); --hair: #3b2820; }
-.pax-v2 { --outfit: linear-gradient(180deg, #34d399, #059669); --hair: #1f2937; }
-.pax-v3 { --outfit: linear-gradient(180deg, #a78bfa, #7c3aed); --hair: #1e1b2e; }
-.pax-v4 { --outfit: linear-gradient(180deg, #f472b6, #db2777); --hair: #2d1f26; }
-.pax-v5 { --outfit: linear-gradient(180deg, #60a5fa, #2563eb); --hair: #27221f; }
-
-/* ================= 通路の乗客ブロック群（JAM塊） ================= */
-.block-group {
+/* ================= 通路のピース（2048滑走客＆荷物） ================= */
+.piece-item {
   position: absolute;
   top: 0;
   left: 0;
-  pointer-events: none;
-  transition: transform 0.085s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.block-group.is-dragging {
-  transition: transform 0.045s linear;
-  z-index: 30;
-}
-
-.block-group.is-dragging .block-cell {
-  filter: brightness(1.08) drop-shadow(0 8px 8px rgba(0, 0, 0, 0.34));
-}
-
-.block-group.is-obstacle .block-cell {
-  cursor: not-allowed;
-}
-
-.block-cell {
-  position: absolute;
+  padding: 4px;
   pointer-events: auto;
   touch-action: none;
-  cursor: grab;
-  padding: 2px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.block-group.is-dragging .block-cell {
-  cursor: grabbing;
+.piece-item.is-pop {
+  animation: piecePop 0.28s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 
-.block-pad {
+@keyframes piecePop {
+  0% { filter: brightness(1.3); }
+  50% { filter: brightness(1.15); }
+  100% { filter: brightness(1); }
+}
+
+/* 通路の乗客 */
+.pax-token {
   width: 100%;
   height: 100%;
-  border-radius: 12px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow:
-    0 4px 0 rgba(0, 0, 0, 0.25),
-    inset 0 2px 2px rgba(255, 255, 255, 0.45);
-  border: 2px solid rgba(255, 255, 255, 0.78);
-}
-
-/* 隣接セル同士の連結見た目調整 */
-.block-cell.join-right { padding-right: 0; }
-.block-cell.join-right .block-pad { border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-right: none; }
-.block-cell.join-left { padding-left: 0; }
-.block-cell.join-left .block-pad { border-top-left-radius: 3px; border-bottom-left-radius: 3px; border-left: none; }
-.block-cell.join-down { padding-bottom: 0; }
-.block-cell.join-down .block-pad { border-bottom-left-radius: 3px; border-bottom-right-radius: 3px; border-bottom: none; }
-.block-cell.join-up { padding-top: 0; }
-.block-cell.join-up .block-pad { border-top-left-radius: 3px; border-top-right-radius: 3px; border-top: none; }
-
-.block-red .block-pad { background: linear-gradient(180deg, #f87171, var(--c-red)); }
-.block-blue .block-pad { background: linear-gradient(180deg, #60a5fa, var(--c-blue)); }
-.block-green .block-pad { background: linear-gradient(180deg, #34d399, var(--c-green)); }
-.block-yellow .block-pad { background: linear-gradient(180deg, #fde047, var(--c-yellow)); }
-.block-seeker .block-pad {
-  background: linear-gradient(180deg, #fed7aa, #fb923c);
-  border-color: #fff7ed;
-  border-style: dashed;
-}
-.block-obstacle .block-pad {
-  background: linear-gradient(180deg, #64748b, #475569);
-  border-color: #cbd5e1;
-}
-
-/* ブロック内の2.5D立ち客フィギュア */
-.stand-pax {
-  width: 72%;
-  height: 72%;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--token-bg, #38bdf8);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.24), inset 0 2px 3px rgba(255, 255, 255, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
 }
 
-.stand-head {
-  width: 68%;
+.pax-token.color-red { --token-bg: linear-gradient(180deg, #f87171, var(--c-red)); }
+.pax-token.color-blue { --token-bg: linear-gradient(180deg, #60a5fa, var(--c-blue)); }
+.pax-token.color-green { --token-bg: linear-gradient(180deg, #34d399, var(--c-green)); }
+.pax-token.color-yellow { --token-bg: linear-gradient(180deg, #fde047, var(--c-yellow)); }
+
+.pax-token-head {
+  width: 56%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #ffe6d0, #f5c39c);
@@ -864,7 +685,7 @@ body {
   overflow: hidden;
 }
 
-.stand-head::before {
+.pax-token-head::before {
   content: "";
   position: absolute;
   top: -2px;
@@ -875,33 +696,96 @@ body {
   border-radius: 50% 50% 30% 30%;
 }
 
-.seeker-badge {
+.carried-bag-pill {
   position: absolute;
-  top: -4px;
+  bottom: -2px;
   right: -3px;
-  font-size: 11px;
-  background: #fff;
+  background: #ffffff;
+  border: 1.5px solid #334155;
   border-radius: 999px;
-  padding: 0 3px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
-  animation: seekerBounce 1.1s ease-in-out infinite alternate;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 0 4px;
+  line-height: 1.3;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
-@keyframes seekerBounce {
-  from { transform: translateY(0); }
-  to { transform: translateY(-2px); }
+/* 色つき荷物・黒い荷物（スーツケース造形） */
+.bag-token {
+  width: 90%;
+  height: 82%;
+  border-radius: 9px;
+  background: var(--bag-bg, #64748b);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.28), inset 0 2px 2px rgba(255, 255, 255, 0.35);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
-.obstacle-icon {
-  font-size: 18px;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+/* スーツケースの持ち手 */
+.bag-token::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  width: 36%;
+  height: 5px;
+  border: 2px solid #334155;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+/* スーツケースの中央ベルト */
+.bag-token::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(15, 23, 42, 0.25);
+}
+
+.bag-token.color-red { --bag-bg: linear-gradient(180deg, #f87171, var(--c-red)); }
+.bag-token.color-blue { --bag-bg: linear-gradient(180deg, #60a5fa, var(--c-blue)); }
+.bag-token.color-green { --bag-bg: linear-gradient(180deg, #34d399, var(--c-green)); }
+.bag-token.color-yellow { --bag-bg: linear-gradient(180deg, #fde047, var(--c-yellow)); }
+.bag-token.color-black {
+  --bag-bg: linear-gradient(180deg, #334155, var(--c-black-dark));
+  border-color: #94a3b8;
+}
+
+.bag-icon {
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.bag-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 3;
+  background: #0f172a;
+  color: #fde047;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
 }
 
 /* ヒント強調 */
-.is-hint-target .block-pad,
+.is-hint-target .pax-token,
+.is-hint-target .bag-token,
 .bench-pax.is-hint-target .seated-torso {
   box-shadow: 0 0 0 3px #fde047, 0 0 16px #facc15 !important;
-  animation: hintPulse 0.7s ease-in-out infinite alternate;
+  animation: hintPulse 0.65s ease-in-out infinite alternate;
 }
 
 @keyframes hintPulse {
@@ -909,48 +793,56 @@ body {
   to { filter: brightness(1.22); }
 }
 
-/* ================= ドア飛び出しダッシュFX ================= */
-.dash-pax {
+/* FX 吹き出し＆ヒント矢印 */
+.fx-bubble {
   position: absolute;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.28s cubic-bezier(0.3, 0.85, 0.4, 1), opacity 0.28s ease;
-}
-
-.dash-pax-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ffe4cc;
-}
-
-.fx-burst {
-  position: absolute;
-  font-size: 12px;
-  font-weight: 900;
+  background: rgba(15, 23, 42, 0.9);
   color: #fff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
-  animation: burstPop 0.65s ease-out forwards;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
   white-space: nowrap;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+  animation: bubbleFloat 1.15s ease-out forwards;
 }
 
-@keyframes burstPop {
-  0% { transform: translate(-50%, 0) scale(0.75); opacity: 1; }
-  100% { transform: translate(-50%, -26px) scale(1.1); opacity: 0; }
+.fx-bubble.is-good {
+  background: #047857;
+  color: #ecfdf5;
+}
+
+@keyframes bubbleFloat {
+  0% { transform: translate(-50%, -20%) scale(0.8); opacity: 0; }
+  18% { transform: translate(-50%, -55%) scale(1.05); opacity: 1; }
+  80% { transform: translate(-50%, -75%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -100%) scale(0.95); opacity: 0; }
+}
+
+.hint-arrow-overlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(250, 204, 21, 0.95);
+  color: #1e293b;
+  font-size: 22px;
+  font-weight: 900;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 2px solid #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  animation: hintBob 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes hintBob {
+  from { transform: translate(-50%, -50%) scale(0.95); }
+  to { transform: translate(-50%, -56%) scale(1.08); }
 }
 
 /* ================= フッター広告 ================= */
-.ad-footer {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-}
+.ad-footer { flex: 0 0 auto; display: flex; justify-content: center; }
 
 .ad-placeholder {
   width: 100%;
@@ -989,9 +881,7 @@ body {
   z-index: 100;
 }
 
-.modal-backdrop[hidden] {
-  display: none;
-}
+.modal-backdrop[hidden] { display: none; }
 
 .modal-card {
   width: 100%;
@@ -1011,12 +901,7 @@ body {
   to { transform: scale(1) translateY(0); opacity: 1; }
 }
 
-.modal-confetti {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
+.modal-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 
 .confetti-piece {
   position: absolute;
@@ -1044,11 +929,7 @@ body {
   margin-bottom: 8px;
 }
 
-.modal-title {
-  margin: 0 0 8px;
-  font-size: 21px;
-  font-weight: 900;
-}
+.modal-title { margin: 0 0 8px; font-size: 21px; font-weight: 900; }
 
 .modal-stars {
   display: flex;
@@ -1080,11 +961,7 @@ body {
   line-height: 1.5;
 }
 
-.modal-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.modal-actions { display: flex; flex-direction: column; gap: 8px; }
 
 .btn-primary {
   width: 100%;
@@ -1111,23 +988,9 @@ body {
   cursor: pointer;
 }
 
-.modal-stage-select {
-  max-width: 365px;
-  padding: 16px;
-  text-align: left;
-}
-
-.stage-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.stage-modal-header .modal-title {
-  margin: 0;
-  font-size: 17px;
-}
+.modal-stage-select { max-width: 365px; padding: 16px; text-align: left; }
+.stage-modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.stage-modal-header .modal-title { margin: 0; font-size: 17px; }
 
 .close-modal-btn {
   width: 30px;
@@ -1141,12 +1004,7 @@ body {
   cursor: pointer;
 }
 
-.stage-total-stars {
-  font-size: 12px;
-  font-weight: 800;
-  color: #b45309;
-  margin-bottom: 10px;
-}
+.stage-total-stars { font-size: 12px; font-weight: 800; color: #b45309; margin-bottom: 10px; }
 
 .stage-grid {
   display: grid;
@@ -1175,11 +1033,7 @@ body {
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
 }
 
-.stage-card-num {
-  font-size: 12.5px;
-  font-weight: 900;
-}
-
+.stage-card-num { font-size: 12.5px; font-weight: 900; }
 .stage-card-tag {
   font-size: 9px;
   font-weight: 700;
@@ -1189,12 +1043,7 @@ body {
   text-overflow: ellipsis;
 }
 
-.stage-card-stars {
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #cbd5e1;
-}
-
+.stage-card-stars { font-size: 12px; letter-spacing: 1px; color: #cbd5e1; }
 .stage-card-stars .on { color: #f59e0b; }
 
 .stage-legend {
@@ -1208,22 +1057,11 @@ body {
   border-top: 1px solid #e2e8f0;
 }
 
-.stage-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.legend-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.legend-dot.exit { background: var(--c-red); }
-.legend-dot.seeker { background: var(--c-seeker); }
-.legend-dot.fixed { background: #475569; }
+.stage-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.legend-dot.pax { background: var(--c-red); }
+.legend-dot.bag { background: var(--c-blue); }
+.legend-dot.black { background: var(--c-black); }
 
 @media (max-height: 670px) {
   .app-shell { gap: 4px; padding: 4px 8px 6px; }
