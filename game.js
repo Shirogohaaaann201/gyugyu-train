@@ -3,7 +3,7 @@
 
   const COLS = 5;
   const ROWS = 6;
-  const MOVES_PER_STATION = 5;
+  const MOVES_PER_STATION = 8;
   const BAG_INITIAL_TTL = 4;
   const STORAGE_KEY = 'densha_endless_2048_v1';
 
@@ -210,8 +210,8 @@
   function createInitialState() {
     return {
       leftBench: [
-        { id: `bp_${nextUid++}`, color: 'blue' },
-        { id: `bp_${nextUid++}`, color: 'blue' },
+        { id: `bp_${nextUid++}`, color: 'blue', count: 1 },
+        { id: `bp_${nextUid++}`, color: 'blue', count: 1 },
         null,
         null,
         null,
@@ -233,15 +233,11 @@
   // ================= 着席マナー＆ベンチロジック =================
   function checkSeatAllowed(benchArr, row, color) {
     if (benchArr[row] !== null) return { ok: false, reason: 'occupied' };
-    const hasSame = benchArr.some((c) => c && c.color === color);
     const prev = row > 0 ? benchArr[row - 1] : null;
     const next = row < ROWS - 1 ? benchArr[row + 1] : null;
 
-    if (hasSame) {
-      const adjSame = (prev && prev.color === color) || (next && next.color === color);
-      return adjSame ? { ok: true } : { ok: false, reason: 'need_same_neighbor' };
-    }
-    if (prev !== null || next !== null) {
+    // 両隣に「違う色」が座っていなければ着席OK！（同色の隣や空席はOK）
+    if ((prev && prev.color !== color) || (next && next.color !== color)) {
       return { ok: false, reason: 'stranger_buffer' };
     }
     return { ok: true };
@@ -272,8 +268,12 @@
       const cell = benchArr[i];
       if (cell) {
         let j = i;
-        while (j < ROWS && benchArr[j]?.color === cell.color) j++;
-        if (j - i >= 4) {
+        let totalCount = 0;
+        while (j < ROWS && benchArr[j]?.color === cell.color) {
+          totalCount += benchArr[j].count || 1;
+          j++;
+        }
+        if (totalCount >= 4) {
           for (let k = i; k < j; k++) indices.push(k);
         }
         i = j;
@@ -291,6 +291,7 @@
     const doorsMap = getDoorsMap(stationNum);
     const events = [];
     let movedAny = false;
+    let aisleProgress = false;
 
     // 1. 上下スワイプ時は左右ベンチの人も一斉に端までスライド！
     if (dy !== 0) {
@@ -335,11 +336,13 @@
             if (door && door.color === piece.color) {
               grid[cy][cx] = null;
               s.pieces = s.pieces.filter((p) => p.id !== piece.id);
-              const pts = 100 * (1 + (piece.bags || 0));
+              const cnt = piece.count || 1;
+              const pts = 100 * cnt * (1 + (piece.bags || 0));
               s.score += pts;
-              s.exitedCount += 1;
-              events.push({ type: 'exit', piece, door, col: cx, row: cy, pts });
+              s.exitedCount += cnt;
+              events.push({ type: 'exit', piece, door, col: cx, row: cy, pts, count: cnt });
               movedAny = true;
+              aisleProgress = true;
               break;
             }
           }
@@ -348,11 +351,13 @@
             if (door && door.color === piece.color) {
               grid[cy][cx] = null;
               s.pieces = s.pieces.filter((p) => p.id !== piece.id);
-              const pts = 100 * (1 + (piece.bags || 0));
+              const cnt = piece.count || 1;
+              const pts = 100 * cnt * (1 + (piece.bags || 0));
               s.score += pts;
-              s.exitedCount += 1;
-              events.push({ type: 'exit', piece, door, col: cx, row: cy, pts });
+              s.exitedCount += cnt;
+              events.push({ type: 'exit', piece, door, col: cx, row: cy, pts, count: cnt });
               movedAny = true;
+              aisleProgress = true;
               break;
             }
           }
@@ -366,24 +371,28 @@
           if (piece.kind === 'P' && dx === -1 && cx === 1) {
             const chk = checkSeatAllowed(s.leftBench, cy, piece.color);
             if (chk.ok) {
+              const cnt = piece.count || 1;
               grid[cy][cx] = null;
               s.pieces = s.pieces.filter((p) => p.id !== piece.id);
-              s.leftBench[cy] = { id: `bp_${nextUid++}`, color: piece.color };
-              s.score += 30;
-              events.push({ type: 'seat', side: 'left', row: cy });
+              s.leftBench[cy] = { id: `bp_${nextUid++}`, color: piece.color, count: cnt };
+              s.score += 30 * cnt;
+              events.push({ type: 'seat', side: 'left', row: cy, count: cnt });
               movedAny = true;
+              aisleProgress = true;
             } else if (chk.reason !== 'occupied') {
               events.push({ type: 'refuse_seat', reason: chk.reason, col: cx, row: cy });
             }
           } else if (piece.kind === 'P' && dx === 1 && cx === 3) {
             const chk = checkSeatAllowed(s.rightBench, cy, piece.color);
             if (chk.ok) {
+              const cnt = piece.count || 1;
               grid[cy][cx] = null;
               s.pieces = s.pieces.filter((p) => p.id !== piece.id);
-              s.rightBench[cy] = { id: `bp_${nextUid++}`, color: piece.color };
-              s.score += 30;
-              events.push({ type: 'seat', side: 'right', row: cy });
+              s.rightBench[cy] = { id: `bp_${nextUid++}`, color: piece.color, count: cnt };
+              s.score += 30 * cnt;
+              events.push({ type: 'seat', side: 'right', row: cy, count: cnt });
               movedAny = true;
+              aisleProgress = true;
             } else if (chk.reason !== 'occupied') {
               events.push({ type: 'refuse_seat', reason: chk.reason, col: cx, row: cy });
             }
@@ -402,12 +411,28 @@
         } else {
           const mKey = `${nx},${ny}`;
           if (!mergedAt.has(mKey)) {
+            // 客 + 同色客 → 2048式に人数合体！
+            if (piece.kind === 'P' && target.kind === 'P' && piece.color === target.color) {
+              grid[cy][cx] = null;
+              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+              target.count = (target.count || 1) + (piece.count || 1);
+              target.bags = (target.bags || 0) + (piece.bags || 0);
+              target.justPopped = true;
+              mergedAt.add(mKey);
+              const pts = 50 * target.count;
+              s.score += pts;
+              events.push({ type: 'merge_pax', col: nx, row: ny, count: target.count, pts });
+              movedAny = true;
+              aisleProgress = true;
+              break;
+            }
             // 客 + 同色荷物 → 回収！
             if (piece.kind === 'P' && target.kind === 'B' && piece.color === target.color) {
               grid[cy][cx] = null;
               s.pieces = s.pieces.filter((p) => p.id !== piece.id);
               const bagVal = target.count || 1;
               target.kind = 'P';
+              target.count = piece.count || 1;
               target.bags = (piece.bags || 0) + bagVal;
               target.ttl = 0;
               target.id = piece.id;
@@ -417,6 +442,7 @@
               s.score += pts;
               events.push({ type: 'pickup', col: nx, row: ny, pts });
               movedAny = true;
+              aisleProgress = true;
               break;
             }
             if (piece.kind === 'B' && target.kind === 'P' && piece.color === target.color) {
@@ -430,6 +456,7 @@
               s.score += pts;
               events.push({ type: 'pickup', col: nx, row: ny, pts });
               movedAny = true;
+              aisleProgress = true;
               break;
             }
             // 同色荷物 + 同色荷物 → 合体＆タイマー延長！
@@ -444,6 +471,7 @@
               s.score += 40;
               events.push({ type: 'merge_bag', col: nx, row: ny });
               movedAny = true;
+              aisleProgress = true;
               break;
             }
             // 黒荷物 + 黒荷物 → 合体（×3で駅員回収消滅！）
@@ -464,6 +492,7 @@
                 events.push({ type: 'merge_black', col: nx, row: ny });
               }
               movedAny = true;
+              aisleProgress = true;
               break;
             }
           }
@@ -472,18 +501,34 @@
       }
     }
 
-    return { nextState: s, movedAny, events };
+    if (findFourInRow(s.leftBench).length >= 4 || findFourInRow(s.rightBench).length >= 4) {
+      aisleProgress = true;
+    }
+
+    return { nextState: s, movedAny, aisleProgress, events };
   }
 
   function hasAnyValidMove(src = state) {
+    const aisleFull = src.pieces.length >= 18;
     for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-      if (simulateGlobalSlide(src, dx, dy).movedAny) return true;
+      const res = simulateGlobalSlide(src, dx, dy);
+      if (aisleFull) {
+        if (res.aisleProgress) return true;
+        // 満員でも上下ベンチ圧縮後に左右で座れる場合があるかチェック
+        if (dy !== 0 && res.movedAny) {
+          if (simulateGlobalSlide(res.nextState, -1, 0).aisleProgress) return true;
+          if (simulateGlobalSlide(res.nextState, 1, 0).aisleProgress) return true;
+        }
+      } else if (res.movedAny) {
+        return true;
+      }
     }
-    // ベンチに座っていて隣が空いてる人がいれば立ち上がれる
-    const occupied = new Set(src.pieces.map((p) => `${p.pos[0]},${p.pos[1]}`));
-    for (let r = 0; r < ROWS; r++) {
-      if (src.leftBench[r] && !occupied.has(`1,${r}`)) return true;
-      if (src.rightBench[r] && !occupied.has(`3,${r}`)) return true;
+    if (!aisleFull) {
+      const occupied = new Set(src.pieces.map((p) => `${p.pos[0]},${p.pos[1]}`));
+      for (let r = 0; r < ROWS; r++) {
+        if (src.leftBench[r] && !occupied.has(`1,${r}`)) return true;
+        if (src.rightBench[r] && !occupied.has(`3,${r}`)) return true;
+      }
     }
     return false;
   }
@@ -535,8 +580,12 @@
         const c = benchArr[i];
         if (c) {
           let j = i;
-          while (j < ROWS && benchArr[j]?.color === c.color) j++;
-          if (j - i >= 2) {
+          let total = 0;
+          while (j < ROWS && benchArr[j]?.color === c.color) {
+            total += benchArr[j].count || 1;
+            j++;
+          }
+          if (total >= 2) {
             for (let k = i; k < j; k++) streakCells.add(`${col},${k}`);
           }
           i = j;
@@ -578,6 +627,7 @@
     const renderSide = (side, benchArr, colIdx) => {
       benchArr.forEach((pax, r) => {
         if (!pax) return;
+        const cnt = pax.count || 1;
         const el = document.createElement('div');
         el.className = `bench-pax is-${side} color-${pax.color}`;
         el.dataset.side = side;
@@ -587,7 +637,7 @@
         el.setAttribute('tabindex', '0');
         el.setAttribute(
           'aria-label',
-          `${side === 'left' ? '左' : '右'}ベンチ${r + 1}番 ${COLOR_LABELS[pax.color]}客`
+          `${side === 'left' ? '左' : '右'}ベンチ${r + 1}番 ${COLOR_LABELS[pax.color]}客${cnt > 1 ? ` ×${cnt}` : ''}`
         );
         el.style.width = `${cellSize}px`;
         el.style.height = `${cellSize}px`;
@@ -604,6 +654,12 @@
         torso.appendChild(head);
         inner.appendChild(legs);
         inner.appendChild(torso);
+        if (cnt > 1) {
+          const badge = document.createElement('span');
+          badge.className = 'bench-count-badge';
+          badge.textContent = `×${cnt}`;
+          inner.appendChild(badge);
+        }
         el.appendChild(inner);
         els.benchLayer.appendChild(el);
       });
@@ -627,11 +683,24 @@
   function updatePieceDomVisual(el, piece) {
     el.innerHTML = '';
     if (piece.kind === 'P') {
+      const cnt = piece.count || 1;
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute(
+        'aria-label',
+        `${COLOR_LABELS[piece.color]}客${cnt > 1 ? ` ×${cnt}` : ''}${piece.bags > 0 ? ` 荷物×${piece.bags}` : ''} (${piece.pos[0]},${piece.pos[1]})`
+      );
       const token = document.createElement('div');
       token.className = `pax-token color-${piece.color}`;
       const head = document.createElement('div');
       head.className = 'pax-token-head';
       token.appendChild(head);
+      if (cnt > 1) {
+        const countBadge = document.createElement('span');
+        countBadge.className = 'pax-count-badge';
+        countBadge.textContent = `×${cnt}`;
+        token.appendChild(countBadge);
+      }
       if (piece.bags > 0) {
         const pill = document.createElement('span');
         pill.className = 'carried-bag-pill';
@@ -777,15 +846,15 @@
       [state.rightBench, 4],
     ]) {
       const indices = findFourInRow(benchArr);
-      if (indices.length >= 4) {
+      if (indices.length > 0) {
         clearedAny = true;
-        const count = indices.length;
+        const count = indices.reduce((sum, r) => sum + (benchArr[r]?.count || 1), 0);
         indices.forEach((r) => {
           spawnBubble(col, r, '🎉 降車!', 'good');
           benchArr[r] = null;
         });
 
-        state.score += 400 + (count - 4) * 100;
+        state.score += 400 + Math.max(0, count - 4) * 100;
         state.exitedCount += count;
 
         // 黒荷物があれば1個お掃除ボーナス！
@@ -849,8 +918,8 @@
     const { colors } = getUnlockedConfig(stationNum);
     const isStationArrival = state.moves % MOVES_PER_STATION === 0;
     let spawnCount = 1;
-    if (isStationArrival && stationNum >= 5) spawnCount = 2;
-    if (isStationArrival && stationNum >= 10) spawnCount = 3;
+    if (isStationArrival && stationNum >= 8) spawnCount = 2;
+    if (isStationArrival && stationNum >= 12) spawnCount = 3;
     if (state.pieces.length <= 1) spawnCount = Math.max(spawnCount, 2);
 
     for (let i = 0; i < spawnCount; i++) {
@@ -916,7 +985,9 @@
       if (stationNum === 3) {
         flashGuide('🧳', `${stName}駅！緑客＆色つき荷物（⏳4）が登場！`, 'success', 2800);
       } else if (stationNum === 5) {
-        flashGuide('🔒', `${stName}駅！黄客＆黒い荷物＆駅ラッシュ乗車解禁！`, 'success', 2800);
+        flashGuide('🔒', `${stName}駅！黄客＆黒い荷物が登場！`, 'success', 2800);
+      } else if (stationNum === 8) {
+        flashGuide('🚉', `${stName}駅！駅ラッシュ乗車（複数スポーン）が解禁！`, 'success', 2800);
       } else if (!anyExpired) {
         flashGuide('🚉', `${stName}駅に到着！（ST.${stationNum}）`, 'success', 1800);
       }
@@ -950,9 +1021,8 @@
       sfx.bump();
       events.forEach((ev) => {
         if (ev.type === 'refuse_seat') {
-          const msg = ev.reason === 'need_same_neighbor' ? '🙅 仲間の隣へ!' : '🙅 隣が他人!';
-          spawnBubble(ev.col, ev.row, msg, 'warn');
-          flashGuide('🙅', '同色の隣か、他色と1席以上空いた席にだけ座るよ！', 'alert');
+          spawnBubble(ev.col, ev.row, '🙅 隣が他色!', 'warn');
+          flashGuide('🙅', '両隣に違う色がいない席にだけ座れるよ！', 'alert');
         }
       });
       return;
@@ -975,7 +1045,10 @@
     let playedExit = false;
 
     for (const ev of events) {
-      if (ev.type === 'pickup') {
+      if (ev.type === 'merge_pax') {
+        if (!playedMerge) { sfx.merge(); playedMerge = true; }
+        spawnBubble(ev.col, ev.row, `👥×${ev.count} +${ev.pts}`, 'good');
+      } else if (ev.type === 'pickup') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
         spawnBubble(ev.col, ev.row, `🧳回収 +${ev.pts}`, 'good');
       } else if (ev.type === 'merge_bag') {
@@ -1002,12 +1075,7 @@
         }
         spawnBubble(ev.col, ev.row, `🚃 +${ev.pts}`, 'good');
       } else if (ev.type === 'refuse_seat') {
-        spawnBubble(
-          ev.col,
-          ev.row,
-          ev.reason === 'need_same_neighbor' ? '🙅仲間の隣へ' : '🙅隣が他人',
-          'warn'
-        );
+        spawnBubble(ev.col, ev.row, '🙅隣が他色', 'warn');
       }
     }
 
@@ -1050,7 +1118,7 @@
       color: pax.color,
       pos: [aisleCol, row],
       bags: 0,
-      count: 1,
+      count: pax.count || 1,
       ttl: 0,
       justSpawned: true,
     });

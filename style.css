@@ -693,6 +693,26 @@ body {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
+.pax-count-badge,
+.bench-count-badge {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 4;
+  background: #0f172a;
+  color: #fde047;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+}
+
+.bench-pax.is-right .bench-count-badge {
+  transform: scaleX(-1);
+}
+
 /* 荷物 */
 .bag-token {
   width: 90%;
