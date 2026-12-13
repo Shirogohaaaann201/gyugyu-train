@@ -679,10 +679,12 @@ body {
   border-radius: 50% 50% 30% 30%;
 }
 
-.carried-bag-pill {
+.carried-bag-pill,
+.bench-bag-pill {
   position: absolute;
   bottom: -2px;
   right: -3px;
+  z-index: 4;
   background: #ffffff;
   border: 1.5px solid #334155;
   border-radius: 999px;
@@ -709,7 +711,8 @@ body {
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
 }
 
-.bench-pax.is-right .bench-count-badge {
+.bench-pax.is-right .bench-count-badge,
+.bench-pax.is-right .bench-bag-pill {
   transform: scaleX(-1);
 }
 
