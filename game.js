@@ -5,7 +5,12 @@
   const ROWS = 6;
   const MOVES_PER_STATION = 8;
   const BAG_INITIAL_TTL = 4;
+  const BAGS_PER_PERSON_LIMIT = 2;
   const STORAGE_KEY = 'densha_endless_2048_v1';
+
+  function getMaxBags(count) {
+    return (count || 1) * BAGS_PER_PERSON_LIMIT;
+  }
 
   const STATION_NAMES = [
     '渋谷', '恵比寿', '目黒', '五反田', '大崎', '品川', '田町', '浜松町',
@@ -231,20 +236,63 @@
   }
 
   // ================= 着席マナー＆ベンチロジック =================
-  function checkSeatAllowed(benchArr, row, color) {
+  function checkSeatAllowed(benchArr, row, color, incomingColors = null) {
     if (benchArr[row] !== null) return { ok: false, reason: 'occupied' };
     const prev = row > 0 ? benchArr[row - 1] : null;
     const next = row < ROWS - 1 ? benchArr[row + 1] : null;
+    const incPrev = !prev && incomingColors ? incomingColors[row - 1] : null;
+    const incNext = !next && incomingColors ? incomingColors[row + 1] : null;
 
-    // 1. 隣に同じ色がいれば、反対側が違う色でも着席OK！
-    if ((prev && prev.color === color) || (next && next.color === color)) {
+    // 1. 隣に同じ色がいれば（既に着席 or 同時着席の仲間）、反対側が別色でもOK！
+    if (
+      (prev && prev.color === color) ||
+      (next && next.color === color) ||
+      incPrev === color ||
+      incNext === color
+    ) {
       return { ok: true };
     }
-    // 2. 隣に同じ色がいない場合、違う色も隣にいなければOK（いればNG）
+    // 2. 隣に同じ色がいない場合、移動前から隣に違う色がいなければOK（空席並び同時着席可）
     if ((prev && prev.color !== color) || (next && next.color !== color)) {
       return { ok: false, reason: 'stranger_buffer' };
     }
     return { ok: true };
+  }
+
+  function inspectStandUp(src, side, row) {
+    const benchArr = side === 'left' ? src.leftBench : src.rightBench;
+    const pax = benchArr[row];
+    if (!pax) return { ok: false, reason: 'empty_seat' };
+
+    const aisleCol = side === 'left' ? 1 : 3;
+    const blocker = src.pieces.find((p) => p.pos[0] === aisleCol && p.pos[1] === row);
+    if (!blocker) {
+      return { ok: true, mode: 'empty', aisleCol, pax };
+    }
+
+    const paxCnt = pax.count || 1;
+    const paxBags = pax.bags || 0;
+
+    // 目の前が同色の色荷物 → 所持上限以内なら回収して立ち上がり！
+    if (blocker.kind === 'B' && blocker.color === pax.color) {
+      const bagVal = blocker.count || 1;
+      if (paxBags + bagVal <= getMaxBags(paxCnt)) {
+        return { ok: true, mode: 'pickup', aisleCol, pax, blocker };
+      }
+      return { ok: false, reason: 'bag_full', aisleCol, maxBags: getMaxBags(paxCnt) };
+    }
+
+    // 目の前が同色・同数の客 → 合体して立ち上がり！
+    if (blocker.kind === 'P' && blocker.color === pax.color && (blocker.count || 1) === paxCnt) {
+      const newCnt = paxCnt + (blocker.count || 1);
+      const newBags = paxBags + (blocker.bags || 0);
+      if (newBags <= getMaxBags(newCnt)) {
+        return { ok: true, mode: 'merge', aisleCol, pax, blocker };
+      }
+      return { ok: false, reason: 'bag_full', aisleCol, maxBags: getMaxBags(newCnt) };
+    }
+
+    return { ok: false, reason: 'blocked', aisleCol };
   }
 
   function slideBenchVertical(benchArr, dy) {
@@ -321,6 +369,26 @@
     }
 
     const mergedAt = new Set();
+    const benchMerged = new Set();
+    const preLeft = s.leftBench.map((c) => (c ? { ...c } : null));
+    const preRight = s.rightBench.map((c) => (c ? { ...c } : null));
+
+    // 横スワイプ時の同時着席チェック用（移動前空席に先頭到着する客の色を記録）
+    const incomingSideColors = {};
+    if (dx !== 0) {
+      const preBench = dx === -1 ? preLeft : preRight;
+      const scanXs = dx === -1 ? [1, 2, 3] : [3, 2, 1];
+      for (let r = 0; r < ROWS; r++) {
+        if (preBench[r] !== null) continue;
+        for (const x of scanXs) {
+          const p = grid[r][x];
+          if (p) {
+            if (p.kind === 'P') incomingSideColors[r] = p.color;
+            break;
+          }
+        }
+      }
+    }
 
     for (const [sx, sy] of order) {
       const piece = grid[sy][sx];
@@ -367,42 +435,73 @@
         const ny = cy + dy;
 
         if (ny < 0 || ny >= ROWS || nx < 1 || nx > 3) {
-          // 横スワイプで左右ベンチへ着席判定（または色荷物の押し付け回収）
+          // 横スワイプで左右ベンチへ着席／座席合体／色荷物の押し付け回収
           if ((dx === -1 && cx === 1) || (dx === 1 && cx === 3)) {
             const side = dx === -1 ? 'left' : 'right';
             const benchArr = side === 'left' ? s.leftBench : s.rightBench;
+            const preBench = side === 'left' ? preLeft : preRight;
+            const seatPax = benchArr[cy];
+            const bKey = `${side},${cy}`;
+
             if (piece.kind === 'P') {
-              const chk = checkSeatAllowed(benchArr, cy, piece.color);
-              if (chk.ok) {
-                const cnt = piece.count || 1;
-                grid[cy][cx] = null;
-                s.pieces = s.pieces.filter((p) => p.id !== piece.id);
-                benchArr[cy] = {
-                  id: `bp_${nextUid++}`,
-                  color: piece.color,
-                  count: cnt,
-                  bags: piece.bags || 0,
-                };
-                const pts = 30 * cnt;
-                s.score += pts;
-                events.push({ type: 'seat', side, row: cy, count: cnt, pts });
-                movedAny = true;
-                aisleProgress = true;
-              } else if (chk.reason !== 'occupied') {
-                events.push({ type: 'refuse_seat', reason: chk.reason, col: cx, row: cy });
+              if (seatPax === null) {
+                const chk = checkSeatAllowed(preBench, cy, piece.color, incomingSideColors);
+                if (chk.ok) {
+                  const cnt = piece.count || 1;
+                  grid[cy][cx] = null;
+                  s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                  benchArr[cy] = {
+                    id: `bp_${nextUid++}`,
+                    color: piece.color,
+                    count: cnt,
+                    bags: piece.bags || 0,
+                  };
+                  benchMerged.add(bKey);
+                  const pts = 30 * cnt;
+                  s.score += pts;
+                  events.push({ type: 'seat', side, row: cy, count: cnt, pts });
+                  movedAny = true;
+                  aisleProgress = true;
+                } else if (chk.reason !== 'occupied') {
+                  events.push({ type: 'refuse_seat', reason: chk.reason, col: cx, row: cy });
+                }
+              } else if (
+                !benchMerged.has(bKey) &&
+                seatPax.color === piece.color &&
+                (seatPax.count || 1) === (piece.count || 1)
+              ) {
+                const newCnt = (seatPax.count || 1) + (piece.count || 1);
+                const newBags = (seatPax.bags || 0) + (piece.bags || 0);
+                if (newBags <= getMaxBags(newCnt)) {
+                  grid[cy][cx] = null;
+                  s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                  seatPax.count = newCnt;
+                  seatPax.bags = newBags;
+                  benchMerged.add(bKey);
+                  const pts = 50 * newCnt;
+                  s.score += pts;
+                  events.push({ type: 'bench_merge_pax', side, row: cy, count: newCnt, pts });
+                  movedAny = true;
+                  aisleProgress = true;
+                } else {
+                  events.push({ type: 'full_bag', col: cx, row: cy, maxBags: getMaxBags(newCnt) });
+                }
               }
             } else if (piece.kind === 'B') {
-              const seatPax = benchArr[cy];
               if (seatPax && seatPax.color === piece.color) {
-                grid[cy][cx] = null;
-                s.pieces = s.pieces.filter((p) => p.id !== piece.id);
                 const bagVal = piece.count || 1;
-                seatPax.bags = (seatPax.bags || 0) + bagVal;
-                const pts = 60 * bagVal;
-                s.score += pts;
-                events.push({ type: 'bench_pickup', side, row: cy, bags: bagVal, pts });
-                movedAny = true;
-                aisleProgress = true;
+                if ((seatPax.bags || 0) + bagVal <= getMaxBags(seatPax.count)) {
+                  grid[cy][cx] = null;
+                  s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                  seatPax.bags = (seatPax.bags || 0) + bagVal;
+                  const pts = 60 * bagVal;
+                  s.score += pts;
+                  events.push({ type: 'bench_pickup', side, row: cy, bags: bagVal, pts });
+                  movedAny = true;
+                  aisleProgress = true;
+                } else {
+                  events.push({ type: 'full_bag', col: cx, row: cy, maxBags: getMaxBags(seatPax.count) });
+                }
               }
             }
           }
@@ -420,57 +519,69 @@
         } else {
           const mKey = `${nx},${ny}`;
           if (!mergedAt.has(mKey)) {
-            // 客 + 同色客 → 本家2048式・同数同士のみ合体！
+            // 客 + 同色客 → 本家2048式・同数同士のみ合体（荷物上限内）！
             if (
               piece.kind === 'P' &&
               target.kind === 'P' &&
               piece.color === target.color &&
               (piece.count || 1) === (target.count || 1)
             ) {
-              grid[cy][cx] = null;
-              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
-              target.count = (target.count || 1) + (piece.count || 1);
-              target.bags = (target.bags || 0) + (piece.bags || 0);
-              target.justPopped = true;
-              mergedAt.add(mKey);
-              const pts = 50 * target.count;
-              s.score += pts;
-              events.push({ type: 'merge_pax', col: nx, row: ny, count: target.count, pts });
-              movedAny = true;
-              aisleProgress = true;
+              const newCnt = (target.count || 1) + (piece.count || 1);
+              const newBags = (target.bags || 0) + (piece.bags || 0);
+              if (newBags <= getMaxBags(newCnt)) {
+                grid[cy][cx] = null;
+                s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                target.count = newCnt;
+                target.bags = newBags;
+                target.justPopped = true;
+                mergedAt.add(mKey);
+                const pts = 50 * target.count;
+                s.score += pts;
+                events.push({ type: 'merge_pax', col: nx, row: ny, count: target.count, pts });
+                movedAny = true;
+                aisleProgress = true;
+                break;
+              }
+              events.push({ type: 'full_bag', col: cx, row: cy, maxBags: getMaxBags(newCnt) });
               break;
             }
-            // 客 + 同色荷物 → 回収！
+            // 客 + 同色荷物 → 回収（人数×2個まで）！
             if (piece.kind === 'P' && target.kind === 'B' && piece.color === target.color) {
-              grid[cy][cx] = null;
-              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
               const bagVal = target.count || 1;
-              target.kind = 'P';
-              target.count = piece.count || 1;
-              target.bags = (piece.bags || 0) + bagVal;
-              target.ttl = 0;
-              target.id = piece.id;
-              target.justPopped = true;
-              mergedAt.add(mKey);
-              const pts = 60 * bagVal;
-              s.score += pts;
-              events.push({ type: 'pickup', col: nx, row: ny, pts });
-              movedAny = true;
-              aisleProgress = true;
+              if ((piece.bags || 0) + bagVal <= getMaxBags(piece.count)) {
+                grid[ny][nx] = piece;
+                grid[cy][cx] = null;
+                piece.pos = [nx, ny];
+                s.pieces = s.pieces.filter((p) => p.id !== target.id);
+                piece.bags = (piece.bags || 0) + bagVal;
+                piece.justPopped = true;
+                mergedAt.add(mKey);
+                const pts = 60 * bagVal;
+                s.score += pts;
+                events.push({ type: 'pickup', col: nx, row: ny, pts });
+                movedAny = true;
+                aisleProgress = true;
+                break;
+              }
+              events.push({ type: 'full_bag', col: cx, row: cy, maxBags: getMaxBags(piece.count) });
               break;
             }
             if (piece.kind === 'B' && target.kind === 'P' && piece.color === target.color) {
-              grid[cy][cx] = null;
-              s.pieces = s.pieces.filter((p) => p.id !== piece.id);
               const bagVal = piece.count || 1;
-              target.bags = (target.bags || 0) + bagVal;
-              target.justPopped = true;
-              mergedAt.add(mKey);
-              const pts = 60 * bagVal;
-              s.score += pts;
-              events.push({ type: 'pickup', col: nx, row: ny, pts });
-              movedAny = true;
-              aisleProgress = true;
+              if ((target.bags || 0) + bagVal <= getMaxBags(target.count)) {
+                grid[cy][cx] = null;
+                s.pieces = s.pieces.filter((p) => p.id !== piece.id);
+                target.bags = (target.bags || 0) + bagVal;
+                target.justPopped = true;
+                mergedAt.add(mKey);
+                const pts = 60 * bagVal;
+                s.score += pts;
+                events.push({ type: 'pickup', col: nx, row: ny, pts });
+                movedAny = true;
+                aisleProgress = true;
+                break;
+              }
+              events.push({ type: 'full_bag', col: nx, row: ny, maxBags: getMaxBags(target.count) });
               break;
             }
             // 同色荷物 + 同色荷物 → 同数同士のみ合体＆タイマー延長！
@@ -542,11 +653,10 @@
         return true;
       }
     }
-    if (!aisleFull) {
-      const occupied = new Set(src.pieces.map((p) => `${p.pos[0]},${p.pos[1]}`));
-      for (let r = 0; r < ROWS; r++) {
-        if (src.leftBench[r] && !occupied.has(`1,${r}`)) return true;
-        if (src.rightBench[r] && !occupied.has(`3,${r}`)) return true;
+    for (let r = 0; r < ROWS; r++) {
+      for (const side of ['left', 'right']) {
+        const res = inspectStandUp(src, side, r);
+        if (res.ok && (!aisleFull || res.mode !== 'empty')) return true;
       }
     }
     return false;
@@ -644,6 +754,7 @@
         if (!pax) return;
         const cnt = pax.count || 1;
         const bags = pax.bags || 0;
+        const maxBags = getMaxBags(cnt);
         const el = document.createElement('div');
         el.className = `bench-pax is-${side} color-${pax.color}`;
         el.dataset.side = side;
@@ -653,7 +764,7 @@
         el.setAttribute('tabindex', '0');
         el.setAttribute(
           'aria-label',
-          `${side === 'left' ? '左' : '右'}ベンチ${r + 1}番 ${COLOR_LABELS[pax.color]}客${cnt > 1 ? ` ×${cnt}` : ''}${bags > 0 ? ` 荷物×${bags}` : ''}`
+          `${side === 'left' ? '左' : '右'}ベンチ${r + 1}番 ${COLOR_LABELS[pax.color]}客${cnt > 1 ? ` ×${cnt}` : ''}${bags > 0 ? ` 荷物${bags}/${maxBags}` : ''}`
         );
         el.style.width = `${cellSize}px`;
         el.style.height = `${cellSize}px`;
@@ -678,8 +789,8 @@
         }
         if (bags > 0) {
           const bagPill = document.createElement('span');
-          bagPill.className = 'bench-bag-pill';
-          bagPill.textContent = bags > 1 ? `🧳×${bags}` : '🧳';
+          bagPill.className = `bench-bag-pill${bags >= maxBags ? ' is-bag-full' : ''}`;
+          bagPill.textContent = `🧳${bags}/${maxBags}`;
           inner.appendChild(bagPill);
         }
         el.appendChild(inner);
@@ -706,11 +817,13 @@
     el.innerHTML = '';
     if (piece.kind === 'P') {
       const cnt = piece.count || 1;
+      const bags = piece.bags || 0;
+      const maxBags = getMaxBags(cnt);
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
       el.setAttribute(
         'aria-label',
-        `${COLOR_LABELS[piece.color]}客${cnt > 1 ? ` ×${cnt}` : ''}${piece.bags > 0 ? ` 荷物×${piece.bags}` : ''} (${piece.pos[0]},${piece.pos[1]})`
+        `${COLOR_LABELS[piece.color]}客${cnt > 1 ? ` ×${cnt}` : ''}${bags > 0 ? ` 荷物${bags}/${maxBags}` : ''} (${piece.pos[0]},${piece.pos[1]})`
       );
       const token = document.createElement('div');
       token.className = `pax-token color-${piece.color}`;
@@ -723,10 +836,10 @@
         countBadge.textContent = `×${cnt}`;
         token.appendChild(countBadge);
       }
-      if (piece.bags > 0) {
+      if (bags > 0) {
         const pill = document.createElement('span');
-        pill.className = 'carried-bag-pill';
-        pill.textContent = piece.bags > 1 ? `🧳×${piece.bags}` : '🧳';
+        pill.className = `carried-bag-pill${bags >= maxBags ? ' is-bag-full' : ''}`;
+        pill.textContent = `🧳${bags}/${maxBags}`;
         token.appendChild(pill);
       }
       el.appendChild(token);
@@ -1056,10 +1169,17 @@
 
     if (!movedAny) {
       sfx.bump();
+      let flashedFull = false;
       events.forEach((ev) => {
         if (ev.type === 'refuse_seat') {
           spawnBubble(ev.col, ev.row, '🙅 隣が他色!', 'warn');
-          flashGuide('🙅', '同色の隣か、違う色が隣にいない席にだけ座れるよ！', 'alert');
+          flashGuide('🙅', '同色の隣か、元の席の隣に異色がいない席にだけ座れるよ！', 'alert');
+        } else if (ev.type === 'full_bag') {
+          spawnBubble(ev.col, ev.row, `🎒満杯(/${ev.maxBags})`, 'warn');
+          if (!flashedFull) {
+            flashGuide('🎒', '1人が持てる荷物は人数×2個まで！同数客と合体すると上限が増えるよ', 'alert');
+            flashedFull = true;
+          }
         }
       });
       return;
@@ -1088,6 +1208,9 @@
       } else if (ev.type === 'pickup') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
         spawnBubble(ev.col, ev.row, `🧳回収 +${ev.pts}`, 'good');
+      } else if (ev.type === 'bench_merge_pax') {
+        if (!playedMerge) { sfx.merge(); playedMerge = true; }
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `💺👥×${ev.count} +${ev.pts}`, 'good');
       } else if (ev.type === 'bench_pickup') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
         spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `💺🧳預かり +${ev.pts}`, 'good');
@@ -1117,6 +1240,8 @@
         spawnBubble(ev.col, ev.row, `🚃 +${ev.pts}`, 'good');
       } else if (ev.type === 'refuse_seat') {
         spawnBubble(ev.col, ev.row, '🙅隣が他色', 'warn');
+      } else if (ev.type === 'full_bag') {
+        spawnBubble(ev.col, ev.row, `🎒満杯(/${ev.maxBags})`, 'warn');
       }
     }
 
@@ -1129,12 +1254,9 @@
 
   async function executeStandUp(side, row) {
     if (isAnimating || isGameOver) return;
-    const benchArr = side === 'left' ? state.leftBench : state.rightBench;
-    const pax = benchArr[row];
-    if (!pax) return;
-
-    const aisleCol = side === 'left' ? 1 : 3;
-    if (state.pieces.some((p) => p.pos[0] === aisleCol && p.pos[1] === row)) {
+    const res = inspectStandUp(state, side, row);
+    if (!res.ok) {
+      if (res.reason === 'empty_seat') return;
       sfx.bump();
       const el = els.benchLayer.querySelector(`.bench-pax.is-${side}[data-row="${row}"]`);
       if (el) {
@@ -1142,7 +1264,12 @@
         void el.offsetWidth;
         el.classList.add('shake-locked');
       }
-      flashGuide('🚧', '目の前の通路が塞がっていて立ち上がれないよ！', 'alert');
+      if (res.reason === 'bag_full') {
+        spawnBubble(res.aisleCol, row, `🎒満杯(/${res.maxBags})`, 'warn');
+        flashGuide('🎒', '持てる荷物上限（人数×2個）を超えるため合体・回収できないよ！', 'alert');
+      } else {
+        flashGuide('🚧', '目の前に違う色・別サイズ・黒荷物があり立ち上がれないよ！', 'alert');
+      }
       return;
     }
 
@@ -1151,25 +1278,62 @@
     undoStack.push(cloneState(state));
     if (undoStack.length > 15) undoStack.shift();
 
+    const benchArr = side === 'left' ? state.leftBench : state.rightBench;
+    const { mode, aisleCol, pax, blocker } = res;
     benchArr[row] = null;
     state.moves += 1;
-    state.pieces.push({
-      id: `pc_${nextUid++}`,
-      kind: 'P',
-      color: pax.color,
-      pos: [aisleCol, row],
-      bags: pax.bags || 0,
-      count: pax.count || 1,
-      ttl: 0,
-      justSpawned: true,
-    });
 
-    sfx.seat();
-    renderBench();
-    syncPiecesDom();
-    spawnBubble(aisleCol, row, '立ち上がり!', 'good');
+    if (mode === 'empty') {
+      state.pieces.push({
+        id: `pc_${nextUid++}`,
+        kind: 'P',
+        color: pax.color,
+        pos: [aisleCol, row],
+        bags: pax.bags || 0,
+        count: pax.count || 1,
+        ttl: 0,
+        justSpawned: true,
+      });
+      sfx.seat();
+      renderBench();
+      syncPiecesDom();
+      spawnBubble(aisleCol, row, '立ち上がり!', 'good');
+    } else if (mode === 'pickup') {
+      const bagVal = blocker.count || 1;
+      const pts = 60 * bagVal;
+      state.score += pts;
+      state.pieces = state.pieces.filter((p) => p.id !== blocker.id);
+      state.pieces.push({
+        id: `pc_${nextUid++}`,
+        kind: 'P',
+        color: pax.color,
+        pos: [aisleCol, row],
+        bags: (pax.bags || 0) + bagVal,
+        count: pax.count || 1,
+        ttl: 0,
+        justPopped: true,
+      });
+      sfx.merge();
+      renderBench();
+      syncPiecesDom();
+      spawnBubble(aisleCol, row, `🧳回収 +${pts}`, 'good');
+      flashGuide('🧳', '立ち上がって目の前の荷物を回収した！', 'success', 1800);
+    } else if (mode === 'merge') {
+      const newCnt = (blocker.count || 1) + (pax.count || 1);
+      const pts = 50 * newCnt;
+      state.score += pts;
+      blocker.count = newCnt;
+      blocker.bags = (blocker.bags || 0) + (pax.bags || 0);
+      blocker.justPopped = true;
+      sfx.merge();
+      renderBench();
+      syncPiecesDom();
+      spawnBubble(aisleCol, row, `👥×${newCnt} +${pts}`, 'good');
+      flashGuide('👥', '立ち上がって目の前の仲間と合体した！', 'success', 1800);
+    }
 
     await delay(170);
+    await checkAndAnimateBenchClears();
     await finalizeTurn(prevStation);
     isAnimating = false;
     renderHeader();
