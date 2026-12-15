@@ -3,7 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="乗客も荷物も座席も2048式に一斉スライド！4ターンで黒化する色つき荷物を回収・合体し、トナラー回避＆4人ベンチ降車でハイスコアを目指すエンドレス電車パズル！" />
+  <meta name="description" content="上下左右スワイプで全員スライド！乗客も荷物も同数合体＆4席ベンチ降車でハイスコアを目指すエンドレス電車パズル！" />
+  <!-- OGP / Xカード（Cloudflare Pages等へ移行時は og:url / og:image のURLを本番ドメインへ変更） -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="電車2048エンドレス！" />
+  <meta property="og:title" content="電車2048エンドレス！｜満員電車スライドパズル" />
+  <meta property="og:description" content="上下左右スワイプで全員スライド！乗客も荷物も同数合体＆4席ベンチ降車でハイスコアを目指すエンドレス電車パズル。" />
+  <meta property="og:url" content="https://shirogohaaaann201.github.io/kokoku_game/" />
+  <meta property="og:image" content="https://shirogohaaaann201.github.io/kokoku_game/ogp.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="電車2048エンドレス！｜満員電車スライドパズル" />
+  <meta name="twitter:description" content="上下左右スワイプで全員スライド！乗客も荷物も同数合体＆4席ベンチ降車でハイスコアを目指すエンドレス電車パズル。" />
+  <meta name="twitter:image" content="https://shirogohaaaann201.github.io/kokoku_game/ogp.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231867c0'/%3E%3Crect x='14' y='12' width='36' height='36' rx='8' fill='%23e3e9f1'/%3E%3Crect x='19' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Crect x='34' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Ccircle cx='22' cy='40' r='3' fill='%23facc15'/%3E%3Ccircle cx='42' cy='40' r='3' fill='%23facc15'/%3E%3Crect x='18' y='51' width='28' height='4' rx='2' fill='%2394a3b8'/%3E%3C/svg%3E" />
   <title>電車2048エンドレス！｜満員電車スライドパズル</title>
   <link rel="stylesheet" href="style.css" />
@@ -107,11 +118,12 @@
       </div>
     </main>
 
-    <!-- フッター／広告プレースホルダーエリア -->
-    <footer class="ad-footer" aria-label="広告スペース">
-      <div class="ad-placeholder">
+    <!-- フッター／忍者AdMax（320×50）広告枠 -->
+    <footer class="ad-footer" id="ad-container" aria-label="広告スペース">
+      <!-- 本番公開時：IS_PRODUCTION = true に変更し、ここへ忍者AdMax（320×50）タグを設置 -->
+      <div class="ad-placeholder" id="ad-placeholder">
         <span class="ad-tag">AD</span>
-        <span class="ad-copy">バナー広告エリア（320 × 50）</span>
+        <span class="ad-copy">AD SPACE (320 × 50)｜忍者AdMax 予定枠</span>
       </div>
     </footer>
   </div>

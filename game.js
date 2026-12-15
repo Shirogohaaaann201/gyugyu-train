@@ -6,6 +6,7 @@
   const MOVES_PER_STATION = 8;
   const BAG_INITIAL_TTL = 4;
   const BAGS_PER_PERSON_LIMIT = 2;
+  const IS_PRODUCTION = false; // 本番公開時（忍者AdMaxタグ設置後）に true へ切替
   const STORAGE_KEY = 'densha_endless_2048_v1';
 
   function getMaxBags(count) {
@@ -61,6 +62,8 @@
     modalActions: document.getElementById('modal-actions'),
     helpModal: document.getElementById('help-modal'),
     btnCloseHelp: document.getElementById('btn-close-help'),
+    adContainer: document.getElementById('ad-container'),
+    adPlaceholder: document.getElementById('ad-placeholder'),
   };
 
   // ================= サウンドエンジン =================
@@ -137,20 +140,57 @@
   let guideTimer = null;
   let activePointer = null;
 
+  function generatePlayerId() {
+    try {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+      }
+    } catch (_) {
+      // ignore non-secure context
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+      const r = (Math.random() * 16) | 0;
+      const v = ch === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  function generatePlayerName() {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    return `通勤客#${num}`;
+  }
+
   function loadSave() {
+    const fallback = {
+      bestScore: 0,
+      muted: false,
+      playerId: generatePlayerId(),
+      playerName: generatePlayerName(),
+    };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
-        return {
+        const restored = {
           bestScore: Number(p.bestScore) || 0,
           muted: Boolean(p.muted),
+          playerId: typeof p.playerId === 'string' && p.playerId ? p.playerId : fallback.playerId,
+          playerName: typeof p.playerName === 'string' && p.playerName ? p.playerName : fallback.playerName,
         };
+        if (!p.playerId || !p.playerName) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+          } catch (_) {
+            // ignore
+          }
+        }
+        return restored;
       }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback));
     } catch (_) {
-      // ignore
+      // WebView等でストレージ利用不可時はメモリ上の仮IDのまま続行
     }
-    return { bestScore: 0, muted: false };
+    return fallback;
   }
 
   function persistSave() {
@@ -1459,7 +1499,43 @@
     retryBtn.addEventListener('click', resetGame);
     els.modalActions.appendChild(retryBtn);
 
+    const shareBtn = document.createElement('button');
+    shareBtn.className = 'btn-share-x';
+    shareBtn.type = 'button';
+    shareBtn.textContent = '𝕏 で結果をシェア';
+    shareBtn.addEventListener('click', () => {
+      sfx.tap();
+      shareToX({
+        score: state.score,
+        stationNum,
+        stationName,
+        exitedCount: state.exitedCount,
+        forgottenCount: state.forgottenCount,
+      });
+    });
+    els.modalActions.appendChild(shareBtn);
+
     els.resultModal.hidden = false;
+  }
+
+  function shareToX({ score, stationNum, stationName, exitedCount, forgottenCount }) {
+    const gameUrl = `${window.location.origin}${window.location.pathname}`;
+    const bagText = forgottenCount === 0 ? '★3(忘れ物ゼロ)' : `忘れ物${forgottenCount}個`;
+    const text =
+      `【電車2048エンドレス！】スコア ${score.toLocaleString()}点` +
+      `（ST.${stationNum} ${stationName}／降車${exitedCount}人／${bagText}）を達成！\n` +
+      `#電車2048 #ブラウザゲーム\n`;
+    const shareUrl =
+      `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
+    const win = window.open(shareUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      window.location.href = shareUrl;
+    }
+  }
+
+  function initAdSlot() {
+    if (!els.adContainer || !els.adPlaceholder) return;
+    els.adPlaceholder.hidden = IS_PRODUCTION;
   }
 
   function resetGame() {
@@ -1545,8 +1621,14 @@
     });
   }
 
-  window.__DenshaEndless = { resetGame, getState: () => state, executeGlobalSlide };
+  window.__DenshaEndless = {
+    resetGame,
+    getState: () => state,
+    getPlayer: () => ({ id: save.playerId, name: save.playerName }),
+    executeGlobalSlide,
+  };
 
+  initAdSlot();
   bindEvents();
   resetGame();
 })();
