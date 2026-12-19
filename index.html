@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="上下左右スワイプで全員スライド！乗客も荷物も同数合体＆4席ベンチ降車でハイスコアを目指すエンドレス電車パズル！" />
+  <meta name="description" content="スワイプで全員スライド。同数合体と4席降車でハイスコアを目指すエンドレス電車パズル。" />
   <!-- OGP / Xカード（Cloudflare Pages等へ移行時は og:url / og:image のURLを本番ドメインへ変更） -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="電車2048エンドレス！" />
-  <meta property="og:title" content="電車2048エンドレス！｜満員電車スライドパズル" />
-  <meta property="og:description" content="上下左右スワイプで全員スライド！乗客も荷物も同数合体＆4席ベンチ降車でハイスコアを目指すエンドレス電車パズル。" />
+  <meta property="og:site_name" content="電車2048エンドレス" />
+  <meta property="og:title" content="電車2048エンドレス" />
+  <meta property="og:description" content="スワイプで全員スライド。同数合体と4席降車でハイスコアを目指すエンドレス電車パズル。" />
   <meta property="og:url" content="https://shirogohaaaann201.github.io/kokoku_game/" />
   <meta property="og:image" content="https://shirogohaaaann201.github.io/kokoku_game/ogp.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="電車2048エンドレス！｜満員電車スライドパズル" />
-  <meta name="twitter:description" content="上下左右スワイプで全員スライド！乗客も荷物も同数合体＆4席ベンチ降車でハイスコアを目指すエンドレス電車パズル。" />
+  <meta name="twitter:title" content="電車2048エンドレス" />
+  <meta name="twitter:description" content="スワイプで全員スライド。同数合体と4席降車でハイスコアを目指すエンドレス電車パズル。" />
   <meta name="twitter:image" content="https://shirogohaaaann201.github.io/kokoku_game/ogp.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231867c0'/%3E%3Crect x='14' y='12' width='36' height='36' rx='8' fill='%23e3e9f1'/%3E%3Crect x='19' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Crect x='34' y='18' width='11' height='12' rx='2' fill='%2338bdf8'/%3E%3Ccircle cx='22' cy='40' r='3' fill='%23facc15'/%3E%3Ccircle cx='42' cy='40' r='3' fill='%23facc15'/%3E%3Crect x='18' y='51' width='28' height='4' rx='2' fill='%2394a3b8'/%3E%3C/svg%3E" />
-  <title>電車2048エンドレス！｜満員電車スライドパズル</title>
+  <title>電車2048エンドレス</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,23 +26,23 @@
       <div class="header-top">
         <div class="station-pill" id="station-pill">
           <span class="station-tag" id="station-tag">ST.1 渋谷</span>
-          <span class="station-next" id="station-next">次駅まで 8手</span>
+          <span class="station-next" id="station-next">あと8</span>
         </div>
 
         <div class="header-actions">
-          <button id="btn-help" class="icon-btn icon-only" type="button" title="遊び方・ルール" aria-label="遊び方">
-            <span>❓</span>
+          <button id="btn-help" class="icon-btn icon-only" type="button" title="ルール" aria-label="ルール">
+            <span class="btn-glyph">?</span>
           </button>
-          <button id="btn-undo" class="icon-btn" type="button" title="1手戻す">
+          <button id="btn-undo" class="icon-btn" type="button" title="1手戻す" aria-label="1手戻す">
             <span class="btn-glyph">↶</span>
             <span class="btn-txt">戻す</span>
           </button>
-          <button id="btn-reset" class="icon-btn" type="button" title="最初からやり直す">
+          <button id="btn-reset" class="icon-btn" type="button" title="やり直す" aria-label="やり直す">
             <span class="btn-glyph">↻</span>
             <span class="btn-txt">最初</span>
           </button>
-          <button id="btn-sound" class="icon-btn icon-only" type="button" title="サウンド切替" aria-label="サウンド切替">
-            <span id="sound-icon">🔊</span>
+          <button id="btn-sound" class="icon-btn icon-only" type="button" title="音" aria-label="音切替">
+            <span id="sound-icon" class="svg-icon" aria-hidden="true"></span>
           </button>
         </div>
       </div>
@@ -60,16 +60,16 @@
         </div>
 
         <div class="stats-pills">
-          <span class="stat-chip" id="exited-chip">🚃 降車 0</span>
-          <span class="stat-chip is-lost" id="lost-chip">🔒 忘れ物 0</span>
+          <span class="stat-chip" id="exited-chip" title="降車人数">降 0</span>
+          <span class="stat-chip is-lost" id="lost-chip" title="忘れ物">忘 0</span>
         </div>
       </div>
     </header>
 
     <!-- 1行ガイドバー -->
     <div class="guide-bar" id="guide-bar" role="status" aria-live="polite">
-      <span class="guide-icon" id="guide-icon">👆</span>
-      <span class="guide-text" id="guide-text">上下左右スワイプで全員スライド！同色ドアか4席ベンチで降車</span>
+      <span class="guide-dot" id="guide-icon" aria-hidden="true"></span>
+      <span class="guide-text" id="guide-text">スワイプで移動 / 同色ドア・4席で降車</span>
     </div>
 
     <!-- メインゲームエリア（5x6 2.5D電車） -->
@@ -79,7 +79,7 @@
         <div class="car-end car-end-top">
           <div class="destination-sign">
             <span class="sign-dot"></span>
-            <span class="sign-text" id="train-line-sign">エンドレス運行中 ・ 渋谷発</span>
+            <span class="sign-text" id="train-line-sign">停車中 ・ 渋谷</span>
           </div>
           <div class="top-door-bar" id="top-door-bar"></div>
         </div>
@@ -115,6 +115,16 @@
           <div class="bottom-door-bar" id="bottom-door-bar"></div>
           <div class="safety-line" aria-hidden="true"></div>
         </div>
+
+        <!-- 駅移動トランジション -->
+        <div class="station-transit" id="station-transit" hidden aria-hidden="true">
+          <div class="transit-lines"></div>
+          <div class="transit-card">
+            <div class="transit-eyebrow">NEXT STATION</div>
+            <div class="transit-name" id="transit-name">恵比寿</div>
+            <div class="transit-sub" id="transit-sub" hidden></div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -123,7 +133,7 @@
       <!-- 本番公開時：IS_PRODUCTION = true に変更し、ここへ忍者AdMax（320×50）タグを設置 -->
       <div class="ad-placeholder" id="ad-placeholder">
         <span class="ad-tag">AD</span>
-        <span class="ad-copy">AD SPACE (320 × 50)｜忍者AdMax 予定枠</span>
+        <span class="ad-copy">320 × 50</span>
       </div>
     </footer>
   </div>
@@ -131,15 +141,15 @@
   <!-- リザルト（満員ゲームオーバー）モーダル -->
   <div class="modal-backdrop" id="result-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
-      <div class="modal-badge" id="modal-badge">RUN COMPLETE</div>
-      <h2 class="modal-title" id="modal-title">満員ストップ！</h2>
+      <div class="modal-badge" id="modal-badge">TRAIN FULL</div>
+      <h2 class="modal-title" id="modal-title">満員停車</h2>
       <div class="modal-stars" id="modal-stars" aria-label="忘れ物評価">
         <span class="star" data-star="1">★</span>
         <span class="star" data-star="2">★</span>
         <span class="star" data-star="3">★</span>
       </div>
       <div class="result-score-big" id="result-score-big">0 pts</div>
-      <p class="modal-desc" id="modal-desc">到達：ST.1 / 降車 0人 / 忘れ物 0個</p>
+      <p class="modal-desc" id="modal-desc">ST.1 / 降車 0 / 忘れ物 0</p>
       <div class="modal-actions" id="modal-actions"></div>
     </div>
   </div>
@@ -148,16 +158,17 @@
   <div class="modal-backdrop" id="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="modal-card modal-help">
       <div class="stage-modal-header">
-        <h2 class="modal-title" id="help-modal-title">電車2048 遊び方</h2>
+        <h2 class="modal-title" id="help-modal-title">ルール</h2>
         <button id="btn-close-help" class="close-modal-btn" type="button" aria-label="閉じる">✕</button>
       </div>
       <ul class="help-list">
-        <li><b>👆 上下左右スワイプ</b>：通路の全員と荷物が端まで一斉スライド！（<b>上下</b>はベンチの人も一緒に滑ります）</li>
-        <li><b>👥 同数で合体（2048式）</b>：同じ色かつ<b>同じ数字（×1+×1→×2、×2+×2→×4）</b>の乗客同士・荷物同士がぶつかると合体！通路から<b>座席の同色・同数客へ横押し付け合体</b>もできます。</li>
-        <li><b>💺 仲間の隣優先＆同時着席</b>：横スワイプでベンチに入る時、<b>隣に同じ色</b>がいればOK！同じ色がいなくても<b>元の座席の隣に違う色がいなければ</b>着席可能（空席並びへの同時突っ込みもOK！）。<b>4席連続</b>で一斉降車（＋黒荷物1個掃除！）</li>
-        <li><b>🪑 立ち上がり</b>：座っている人をタップ（または通路側へ引く）と1ターン使って通路へ。目の前が<b>同色の色荷物</b>なら回収、<b>同色・同数客</b>なら合体しながら立ち上がれます！</li>
-        <li><b>🧳 色荷物（⏳4・上限あり）</b>：1人が持てる荷物は<b>人数×2個（例：×1は2個、×2は4個）</b>まで！同色の客（通路／座席どちらも可）で回収、同数荷物で合体＆延命。放置すると<b>黒い荷物🔒</b>に変化！</li>
-        <li><b>🔒 黒い荷物</b>：客は回収できない壁。黒同士で同数合体して<b>×4（2+2）</b>にするか、ベンチ4席降車で消せます！</li>
+        <li><b>移動</b>：スワイプで全員・全荷物が端まで滑る（上下は座席も移動）</li>
+        <li><b>合体</b>：同色かつ同数（1+1→2、2+2→4）で合体。座席の同色・同数客へ横押し合体も可</li>
+        <li><b>着席</b>：隣が同色なら可。同色がいない場合、元から別色が隣にいる席は不可。空席並びへの同時着席は可</li>
+        <li><b>ベンチ降車</b>：同色が4席並ぶと一斉降車（黒荷物1個消去）</li>
+        <li><b>離席</b>：座席タップ／通路方向スワイプ。前が同色荷物なら回収、同色・同数客なら合体</li>
+        <li><b>荷物</b>：上限は人数×2個。4手放置で黒化。黒荷物は×4合体か4席降車で消去</li>
+        <li><b>駅移動</b>：8手ごとに発車。ST.6から出口が入れ替わり、ST.8から隔駅で1色出口なし</li>
       </ul>
     </div>
   </div>

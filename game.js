@@ -27,6 +27,20 @@
     yellow: '黄',
   };
 
+  const DOOR_SLOTS = [
+    { edge: 'top', col: 1 },
+    { edge: 'top', col: 3 },
+    { edge: 'bottom', col: 1 },
+    { edge: 'bottom', col: 3 },
+  ];
+
+  const SVG_SOUND_ON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9 9 0 0 1 0 13.6"/></svg>';
+  const SVG_SOUND_OFF =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  const SVG_LOCK =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
   // DOM 参照
   const els = {
     stationTag: document.getElementById('station-tag'),
@@ -64,6 +78,9 @@
     btnCloseHelp: document.getElementById('btn-close-help'),
     adContainer: document.getElementById('ad-container'),
     adPlaceholder: document.getElementById('ad-placeholder'),
+    stationTransit: document.getElementById('station-transit'),
+    transitName: document.getElementById('transit-name'),
+    transitSub: document.getElementById('transit-sub'),
   };
 
   // ================= サウンドエンジン =================
@@ -214,6 +231,7 @@
       score: src.score,
       exitedCount: src.exitedCount,
       forgottenCount: src.forgottenCount,
+      runSeed: src.runSeed || 1,
     };
   }
 
@@ -225,25 +243,65 @@
     return STATION_NAMES[(stationNum - 1) % STATION_NAMES.length];
   }
 
-  function getUnlockedConfig(stationNum) {
-    const colors = ['red', 'blue'];
-    const doors = [
-      { edge: 'top', col: 1, color: 'red' },
-      { edge: 'top', col: 3, color: 'blue' },
-    ];
-    if (stationNum >= 3) {
-      colors.push('green');
-      doors.push({ edge: 'bottom', col: 1, color: 'green' });
-    }
-    if (stationNum >= 5) {
-      colors.push('yellow');
-      doors.push({ edge: 'bottom', col: 3, color: 'yellow' });
-    }
-    return { colors, doors };
+  function seededRand(seed) {
+    let x = (seed >>> 0) || 1;
+    return () => {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      return x / 4294967296;
+    };
   }
 
-  function getDoorsMap(stationNum = getStationNumber()) {
-    const { doors } = getUnlockedConfig(stationNum);
+  function getClosedColorForStation(stationNum, runSeed) {
+    // ST.8以降の偶数駅のみ1色閉鎖（奇数駅は全色開放で必ず挽回可能にする）
+    if (stationNum < 8 || stationNum % 2 !== 0) return null;
+    const pool = ['red', 'blue', 'green', 'yellow'];
+    const rng = seededRand(runSeed * 7919 + stationNum * 104729 + 31);
+    const pick = pool[Math.floor(rng() * pool.length)];
+    if (stationNum >= 10) {
+      const pr = seededRand(runSeed * 7919 + (stationNum - 2) * 104729 + 31);
+      const prevPick = pool[Math.floor(pr() * pool.length)];
+      if (pick === prevPick) return pool[(pool.indexOf(pick) + 1) % pool.length];
+    }
+    return pick;
+  }
+
+  function getUnlockedConfig(stationNum, runSeed = state?.runSeed || 1) {
+    const colors = ['red', 'blue'];
+    if (stationNum >= 3) colors.push('green');
+    if (stationNum >= 5) colors.push('yellow');
+
+    if (stationNum <= 5) {
+      const doors = DOOR_SLOTS.slice(0, colors.length).map((slot, idx) => ({
+        ...slot,
+        color: colors[idx],
+      }));
+      return { colors, doors, closedColor: null, closedSlots: [], shuffled: false };
+    }
+
+    const rng = seededRand(runSeed * 7919 + stationNum * 104729);
+    const shuffledColors = [...colors];
+    for (let i = shuffledColors.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffledColors[i], shuffledColors[j]] = [shuffledColors[j], shuffledColors[i]];
+    }
+
+    const closedColor = getClosedColorForStation(stationNum, runSeed);
+    const doors = [];
+    const closedSlots = [];
+    DOOR_SLOTS.forEach((slot, idx) => {
+      const col = shuffledColors[idx];
+      if (col === closedColor) {
+        closedSlots.push({ ...slot, color: col });
+      } else {
+        doors.push({ ...slot, color: col });
+      }
+    });
+
+    return { colors, doors, closedColor, closedSlots, shuffled: true };
+  }
+
+  function getDoorsMap(stationNum = getStationNumber(), runSeed = state?.runSeed || 1) {
+    const { doors } = getUnlockedConfig(stationNum, runSeed);
     const map = new Map();
     for (const d of doors) {
       const r = d.edge === 'top' ? 0 : ROWS - 1;
@@ -272,6 +330,7 @@
       score: 0,
       exitedCount: 0,
       forgottenCount: 0,
+      runSeed: Math.floor(Math.random() * 100000) + 1,
     };
   }
 
@@ -376,7 +435,7 @@
   function simulateGlobalSlide(srcState, dx, dy) {
     const s = cloneState(srcState);
     const stationNum = getStationNumber(s.moves);
-    const doorsMap = getDoorsMap(stationNum);
+    const doorsMap = getDoorsMap(stationNum, s.runSeed);
     const events = [];
     let movedAny = false;
     let aisleProgress = false;
@@ -721,8 +780,8 @@
 
   function renderDoorsAndFloor() {
     const stationNum = getStationNumber();
-    const { doors } = getUnlockedConfig(stationNum);
-    const doorsMap = getDoorsMap(stationNum);
+    const { doors, closedSlots } = getUnlockedConfig(stationNum, state.runSeed);
+    const doorsMap = getDoorsMap(stationNum, state.runSeed);
 
     els.topDoorBar.innerHTML = '';
     els.bottomDoorBar.innerHTML = '';
@@ -740,6 +799,21 @@
       gate.appendChild(arrow);
 
       (d.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
+    }
+
+    for (const c of closedSlots) {
+      const gate = document.createElement('div');
+      gate.className = `door-gate is-closed closed-${c.color}`;
+      gate.setAttribute('aria-label', `${COLOR_LABELS[c.color]}出口なし`);
+      gate.style.left = `${c.col * cellSize + 3}px`;
+      gate.style.width = `${cellSize - 6}px`;
+
+      const label = document.createElement('span');
+      label.className = 'door-arrow';
+      label.textContent = `${COLOR_LABELS[c.color]} ×`;
+      gate.appendChild(label);
+
+      (c.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
     }
 
     const streakCells = new Set();
@@ -787,6 +861,19 @@
     }
   }
 
+  function createBagPillEl(bags, maxBags, baseClass) {
+    const pill = document.createElement('span');
+    pill.className = `${baseClass}${bags >= maxBags ? ' is-bag-full' : ''}`;
+    const mini = document.createElement('span');
+    mini.className = 'bag-mini-icon';
+    mini.setAttribute('aria-hidden', 'true');
+    const txt = document.createElement('span');
+    txt.textContent = `${bags}/${maxBags}`;
+    pill.appendChild(mini);
+    pill.appendChild(txt);
+    return pill;
+  }
+
   function renderBench() {
     els.benchLayer.innerHTML = '';
     const renderSide = (side, benchArr, colIdx) => {
@@ -828,10 +915,7 @@
           inner.appendChild(badge);
         }
         if (bags > 0) {
-          const bagPill = document.createElement('span');
-          bagPill.className = `bench-bag-pill${bags >= maxBags ? ' is-bag-full' : ''}`;
-          bagPill.textContent = `🧳${bags}/${maxBags}`;
-          inner.appendChild(bagPill);
+          inner.appendChild(createBagPillEl(bags, maxBags, 'bench-bag-pill'));
         }
         el.appendChild(inner);
         els.benchLayer.appendChild(el);
@@ -877,10 +961,7 @@
         token.appendChild(countBadge);
       }
       if (bags > 0) {
-        const pill = document.createElement('span');
-        pill.className = `carried-bag-pill${bags >= maxBags ? ' is-bag-full' : ''}`;
-        pill.textContent = `🧳${bags}/${maxBags}`;
-        token.appendChild(pill);
+        token.appendChild(createBagPillEl(bags, maxBags, 'carried-bag-pill'));
       }
       el.appendChild(token);
     } else {
@@ -890,16 +971,18 @@
       const labelPrefix = piece.kind === 'K' ? '黒荷物' : `${COLOR_LABELS[piece.color]}荷物`;
       el.setAttribute(
         'aria-label',
-        `${labelPrefix}${bagCnt > 1 ? ` ×${bagCnt}` : ''}${piece.kind === 'B' ? ` ⏳${piece.ttl}` : ''} (${piece.pos[0]},${piece.pos[1]})`
+        `${labelPrefix}${bagCnt > 1 ? ` ×${bagCnt}` : ''}${piece.kind === 'B' ? ` 残り${piece.ttl}` : ''} (${piece.pos[0]},${piece.pos[1]})`
       );
       const bag = document.createElement('div');
       bag.className =
         `bag-token color-${piece.color}` +
         (piece.kind === 'B' && piece.ttl <= 1 ? ' is-expiring' : '');
-      const icon = document.createElement('span');
-      icon.className = 'bag-icon';
-      icon.textContent = piece.kind === 'K' ? '🔒' : '🧳';
-      bag.appendChild(icon);
+      if (piece.kind === 'K') {
+        const icon = document.createElement('span');
+        icon.className = 'bag-icon';
+        icon.innerHTML = SVG_LOCK;
+        bag.appendChild(icon);
+      }
 
       if (piece.count > 1) {
         const cnt = document.createElement('span');
@@ -911,7 +994,7 @@
       if (piece.kind === 'B') {
         const ttl = document.createElement('span');
         ttl.className = `bag-ttl${piece.ttl <= 1 ? ' is-urgent' : ''}`;
-        ttl.textContent = `⏳${piece.ttl}`;
+        ttl.textContent = `${piece.ttl}`;
         bag.appendChild(ttl);
       }
       el.appendChild(bag);
@@ -959,12 +1042,14 @@
     const remainMovesInSt = MOVES_PER_STATION - (state.moves % MOVES_PER_STATION);
 
     els.stationTag.textContent = `ST.${stationNum} ${stationName}`;
-    els.stationNext.textContent = `次駅まで ${remainMovesInSt}手`;
-    els.lineSign.textContent = `エンドレス運行中 ・ ${stationName}エリア`;
+    els.stationNext.textContent = `あと${remainMovesInSt}`;
+    if (!els.trainCar.classList.contains('is-departing')) {
+      els.lineSign.textContent = `停車中 ・ ${stationName}`;
+    }
     els.scoreVal.textContent = state.score.toLocaleString();
     els.bestVal.textContent = Math.max(save.bestScore, state.score).toLocaleString();
-    els.exitedChip.textContent = `🚃 降車 ${state.exitedCount}`;
-    els.lostChip.textContent = `🔒 忘れ物 ${state.forgottenCount}`;
+    els.exitedChip.textContent = `降 ${state.exitedCount}`;
+    els.lostChip.textContent = `忘 ${state.forgottenCount}`;
     els.lostChip.classList.toggle('has-lost', state.forgottenCount > 0);
     els.btnUndo.disabled = undoStack.length === 0 || isAnimating;
   }
@@ -978,30 +1063,78 @@
   }
 
   // ================= ガイド＆演出 =================
+  function setGuideDot(dotColor = '') {
+    els.guideIcon.className = dotColor ? `guide-dot dot-${dotColor}` : 'guide-dot';
+  }
+
   function setDefaultGuide() {
     clearTimeout(guideTimer);
     els.guideBar.classList.remove('is-alert', 'is-success');
     const st = getStationNumber();
-    if (st < 3) {
-      els.guideIcon.textContent = '👆';
-      els.guideText.textContent = '上下左右スワイプで全員スライド！同色ドアか4席ベンチで降車';
+    const cfg = getUnlockedConfig(st, state.runSeed);
+    if (cfg.closedColor) {
+      setGuideDot(cfg.closedColor);
+      els.guideText.textContent = `${COLOR_LABELS[cfg.closedColor]} 出口なし（4席降車 / 次駅開放）`;
+    } else if (st < 3) {
+      setGuideDot();
+      els.guideText.textContent = 'スワイプで移動 / 同色ドア・4席で降車';
     } else if (st < 5) {
-      els.guideIcon.textContent = '🧳';
-      els.guideText.textContent = '色荷物は⏳4以内に回収しよう！同数合体＆座席押し付けもOK';
+      setGuideDot();
+      els.guideText.textContent = '色荷物は4手以内に回収';
+    } else if (st === 5) {
+      setGuideDot();
+      els.guideText.textContent = '黒荷物は×4合体か4席降車で消去';
     } else {
-      els.guideIcon.textContent = '🔒';
-      els.guideText.textContent = '黒荷物は×4（2+2）合体かベンチ4席降車で消せるぞ！';
+      setGuideDot();
+      els.guideText.textContent = '駅ごとに出口配置が変更';
     }
   }
 
-  function flashGuide(icon, text, tone = 'alert', ms = 2000) {
+  function flashGuide(text, tone = 'alert', ms = 1600, dotColor = '') {
     clearTimeout(guideTimer);
     els.guideBar.classList.remove('is-alert', 'is-success');
     if (tone === 'alert') els.guideBar.classList.add('is-alert');
     if (tone === 'success') els.guideBar.classList.add('is-success');
-    els.guideIcon.textContent = icon;
+    setGuideDot(dotColor);
     els.guideText.textContent = text;
     guideTimer = setTimeout(setDefaultGuide, ms);
+  }
+
+  async function playStationTransit(stationNum, cfg) {
+    if (!els.stationTransit) return;
+    const stName = getStationName(stationNum);
+    let subText = '';
+    if (stationNum === 3) subText = '緑・色荷物 追加';
+    else if (stationNum === 5) subText = '黄・黒荷物 追加';
+    else if (cfg.closedColor) subText = `${COLOR_LABELS[cfg.closedColor]} 出口なし`;
+    else if (stationNum === 6) subText = '出口入れ替え開始';
+    else if (stationNum >= 8 && stationNum % 2 === 1) subText = '全出口開放';
+    else if (stationNum >= 7) subText = '出口入れ替え';
+
+    els.transitName.textContent = stName;
+    if (subText) {
+      els.transitSub.textContent = subText;
+      els.transitSub.hidden = false;
+    } else {
+      els.transitSub.hidden = true;
+    }
+
+    els.lineSign.textContent = `走行中 → ${stName}`;
+    els.trainCar.classList.add('is-departing');
+    els.stationTransit.hidden = false;
+    void els.stationTransit.offsetWidth;
+    sfx.stationBell();
+
+    await delay(380);
+    renderHeader();
+    renderDoorsAndFloor();
+    renderBench();
+    syncPiecesDom();
+
+    await delay(380);
+    els.stationTransit.hidden = true;
+    els.trainCar.classList.remove('is-departing');
+    els.lineSign.textContent = `停車中 ・ ${stName}`;
   }
 
   function spawnBubble(col, row, text, tone = 'normal') {
@@ -1040,7 +1173,7 @@
           totalBags * 100;
 
         indices.forEach((r) => {
-          spawnBubble(col, r, '🎉 降車!', 'good');
+          spawnBubble(col, r, '降車', 'good');
           benchArr[r] = null;
         });
 
@@ -1054,10 +1187,10 @@
           const targetK = blackBags[0];
           state.pieces = state.pieces.filter((p) => p.id !== targetK.id);
           state.score += 100;
-          spawnBubble(targetK.pos[0], targetK.pos[1], '🧹 黒荷物掃除!', 'good');
-          flashGuide('🎉', `${indices.length}席降車（${peopleCount}人）＋黒荷物掃除！ +${clearPts + 100}pt`, 'success', 2200);
+          spawnBubble(targetK.pos[0], targetK.pos[1], '掃除 +100', 'good');
+          flashGuide(`4席降車・黒掃除 +${clearPts + 100}`, 'success', 1800);
         } else {
-          flashGuide('🎉', `${indices.length}席揃って一斉降車（${peopleCount}人）！ +${clearPts}pt`, 'success', 2000);
+          flashGuide(`${indices.length}席降車 +${clearPts}`, 'success', 1600);
         }
 
         sfx.benchClear4();
@@ -1094,18 +1227,19 @@
           p.justPopped = true;
           state.forgottenCount += 1;
           anyExpired = true;
-          spawnBubble(p.pos[0], p.pos[1], '😱 忘れ物→黒化!', 'warn');
+          spawnBubble(p.pos[0], p.pos[1], '黒化', 'warn');
         }
       }
     }
 
     if (anyExpired) {
       sfx.expireWarn();
-      flashGuide('😱', '回収されなかった荷物が黒い忘れ物に変わった！', 'alert', 2200);
+      flashGuide('荷物が黒化', 'alert', 1600);
     }
 
     // 2. 新しい乗客／荷物の乗車スポーン
-    const { colors } = getUnlockedConfig(stationNum);
+    const stationCfg = getUnlockedConfig(stationNum, state.runSeed);
+    const { colors } = stationCfg;
     const isStationArrival = state.moves % MOVES_PER_STATION === 0;
     let spawnCount = 1;
     if (isStationArrival && stationNum >= 8) spawnCount = 2;
@@ -1168,30 +1302,21 @@
       }
     }
 
-    // 3. 駅到着演出＆新要素アンロック通知
+    // 3. 駅到着演出（発車→停車）
     if (stationNum > prevStation) {
-      sfx.stationBell();
-      const stName = getStationName(stationNum);
-      if (stationNum === 3) {
-        flashGuide('🧳', `${stName}駅！緑客＆色つき荷物（⏳4）が登場！`, 'success', 2800);
-      } else if (stationNum === 5) {
-        flashGuide('🔒', `${stName}駅！黄客＆黒い荷物が登場！`, 'success', 2800);
-      } else if (stationNum === 8) {
-        flashGuide('🚉', `${stName}駅！駅ラッシュ乗車（複数スポーン）が解禁！`, 'success', 2800);
-      } else if (!anyExpired) {
-        flashGuide('🚉', `${stName}駅に到着！（ST.${stationNum}）`, 'success', 1800);
-      }
+      await playStationTransit(stationNum, stationCfg);
+      setDefaultGuide();
+    } else {
+      renderHeader();
+      renderDoorsAndFloor();
+      renderBench();
+      syncPiecesDom();
     }
 
     if (state.score > save.bestScore) {
       save.bestScore = state.score;
       persistSave();
     }
-
-    renderHeader();
-    renderDoorsAndFloor();
-    renderBench();
-    syncPiecesDom();
 
     if (!hasAnyValidMove(state)) {
       await delay(300);
@@ -1212,12 +1337,12 @@
       let flashedFull = false;
       events.forEach((ev) => {
         if (ev.type === 'refuse_seat') {
-          spawnBubble(ev.col, ev.row, '🙅 隣が他色!', 'warn');
-          flashGuide('🙅', '同色の隣か、元の席の隣に異色がいない席にだけ座れるよ！', 'alert');
+          spawnBubble(ev.col, ev.row, '隣が他色', 'warn');
+          flashGuide('同色の隣か空席並びへ', 'alert', 1400);
         } else if (ev.type === 'full_bag') {
-          spawnBubble(ev.col, ev.row, `🎒満杯(/${ev.maxBags})`, 'warn');
+          spawnBubble(ev.col, ev.row, `満杯 /${ev.maxBags}`, 'warn');
           if (!flashedFull) {
-            flashGuide('🎒', '1人が持てる荷物は人数×2個まで！同数客と合体すると上限が増えるよ', 'alert');
+            flashGuide('荷物上限（人数×2）', 'alert', 1400);
             flashedFull = true;
           }
         }
@@ -1244,30 +1369,29 @@
     for (const ev of events) {
       if (ev.type === 'merge_pax') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `👥×${ev.count} +${ev.pts}`, 'good');
+        spawnBubble(ev.col, ev.row, `×${ev.count} +${ev.pts}`, 'good');
       } else if (ev.type === 'pickup') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `🧳回収 +${ev.pts}`, 'good');
+        spawnBubble(ev.col, ev.row, `+${ev.pts}`, 'good');
       } else if (ev.type === 'bench_merge_pax') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `💺👥×${ev.count} +${ev.pts}`, 'good');
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `×${ev.count} +${ev.pts}`, 'good');
       } else if (ev.type === 'bench_pickup') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `💺🧳預かり +${ev.pts}`, 'good');
-        flashGuide('🧳', '座席の人が同色荷物を預かってくれた！', 'success', 1800);
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `預 +${ev.pts}`, 'good');
       } else if (ev.type === 'merge_bag') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `✨×${ev.count || 2}延命!`, 'good');
+        spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'good');
       } else if (ev.type === 'merge_black') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `🔒×${ev.count || 2}圧縮!`, 'normal');
+        spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'normal');
       } else if (ev.type === 'clear_black') {
         sfx.benchClear4();
-        spawnBubble(ev.col, ev.row, '🧹×4回収 +200', 'good');
-        flashGuide('🧹', '黒荷物×4（2+2）を駅員さんが回収してくれた！', 'success', 2000);
+        spawnBubble(ev.col, ev.row, '消去 +200', 'good');
+        flashGuide('黒荷物×4を消去', 'success', 1600);
       } else if (ev.type === 'seat') {
         if (!playedSeat) { sfx.seat(); playedSeat = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `💺着席 +${ev.pts || 30}`, 'good');
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `着席 +${ev.pts || 30}`, 'good');
       } else if (ev.type === 'exit') {
         if (!playedExit) { sfx.exitDoor(); playedExit = true; }
         const gate = document.querySelector(
@@ -1277,11 +1401,11 @@
           gate.classList.add('is-open');
           setTimeout(() => gate.classList.remove('is-open'), 320);
         }
-        spawnBubble(ev.col, ev.row, `🚃 +${ev.pts}`, 'good');
+        spawnBubble(ev.col, ev.row, `+${ev.pts}`, 'good');
       } else if (ev.type === 'refuse_seat') {
-        spawnBubble(ev.col, ev.row, '🙅隣が他色', 'warn');
+        spawnBubble(ev.col, ev.row, '隣が他色', 'warn');
       } else if (ev.type === 'full_bag') {
-        spawnBubble(ev.col, ev.row, `🎒満杯(/${ev.maxBags})`, 'warn');
+        spawnBubble(ev.col, ev.row, `満杯 /${ev.maxBags}`, 'warn');
       }
     }
 
@@ -1305,10 +1429,10 @@
         el.classList.add('shake-locked');
       }
       if (res.reason === 'bag_full') {
-        spawnBubble(res.aisleCol, row, `🎒満杯(/${res.maxBags})`, 'warn');
-        flashGuide('🎒', '持てる荷物上限（人数×2個）を超えるため合体・回収できないよ！', 'alert');
+        spawnBubble(res.aisleCol, row, `満杯 /${res.maxBags}`, 'warn');
+        flashGuide('荷物上限（人数×2）', 'alert', 1400);
       } else {
-        flashGuide('🚧', '目の前に違う色・別サイズ・黒荷物があり立ち上がれないよ！', 'alert');
+        flashGuide('前が塞がり中', 'alert', 1200);
       }
       return;
     }
@@ -1337,7 +1461,7 @@
       sfx.seat();
       renderBench();
       syncPiecesDom();
-      spawnBubble(aisleCol, row, '立ち上がり!', 'good');
+      spawnBubble(aisleCol, row, '離席', 'good');
     } else if (mode === 'pickup') {
       const bagVal = blocker.count || 1;
       const pts = 60 * bagVal;
@@ -1356,8 +1480,7 @@
       sfx.merge();
       renderBench();
       syncPiecesDom();
-      spawnBubble(aisleCol, row, `🧳回収 +${pts}`, 'good');
-      flashGuide('🧳', '立ち上がって目の前の荷物を回収した！', 'success', 1800);
+      spawnBubble(aisleCol, row, `+${pts}`, 'good');
     } else if (mode === 'merge') {
       const newCnt = (blocker.count || 1) + (pax.count || 1);
       const pts = 50 * newCnt;
@@ -1368,8 +1491,7 @@
       sfx.merge();
       renderBench();
       syncPiecesDom();
-      spawnBubble(aisleCol, row, `👥×${newCnt} +${pts}`, 'good');
-      flashGuide('👥', '立ち上がって目の前の仲間と合体した！', 'success', 1800);
+      spawnBubble(aisleCol, row, `×${newCnt} +${pts}`, 'good');
     }
 
     await delay(170);
@@ -1469,9 +1591,9 @@
     if (state.forgottenCount === 0) stars = 3;
     else if (state.forgottenCount <= 3) stars = 2;
 
-    els.modalBadge.textContent = isNewRecord ? '🎉 NEW RECORD!' : 'TRAIN FULL';
+    els.modalBadge.textContent = isNewRecord ? 'NEW RECORD' : 'TRAIN FULL';
     els.modalBadge.classList.toggle('is-record', isNewRecord);
-    els.modalTitle.textContent = '満員ストップ！';
+    els.modalTitle.textContent = '満員停車';
 
     Array.from(els.modalStars.children).forEach((el, idx) => {
       el.classList.toggle('earned', idx < stars);
@@ -1479,15 +1601,14 @@
 
     els.resultScoreBig.textContent = `${state.score.toLocaleString()} pts`;
     els.modalDesc.textContent =
-      `到達 ST.${stationNum}（${stationName}） / 降車 ${state.exitedCount}人 / 忘れ物 ${state.forgottenCount}個` +
-      (state.forgottenCount === 0 ? '（忘れ物ゼロ評価 ★3！）' : '');
+      `ST.${stationNum} ${stationName} / 降車 ${state.exitedCount} / 忘れ物 ${state.forgottenCount}`;
 
     els.modalActions.innerHTML = '';
     if (undoStack.length > 0) {
       const undoBtn = document.createElement('button');
       undoBtn.className = 'btn-secondary';
       undoBtn.type = 'button';
-      undoBtn.textContent = '1手戻して続ける';
+      undoBtn.textContent = '1手戻す';
       undoBtn.addEventListener('click', undoLastMove);
       els.modalActions.appendChild(undoBtn);
     }
@@ -1495,14 +1616,14 @@
     const retryBtn = document.createElement('button');
     retryBtn.className = 'btn-primary';
     retryBtn.type = 'button';
-    retryBtn.textContent = 'もう1本運行する（最初から）';
+    retryBtn.textContent = 'もう一度';
     retryBtn.addEventListener('click', resetGame);
     els.modalActions.appendChild(retryBtn);
 
     const shareBtn = document.createElement('button');
     shareBtn.className = 'btn-share-x';
     shareBtn.type = 'button';
-    shareBtn.textContent = '𝕏 で結果をシェア';
+    shareBtn.textContent = 'Xでシェア';
     shareBtn.addEventListener('click', () => {
       sfx.tap();
       shareToX({
@@ -1520,10 +1641,9 @@
 
   function shareToX({ score, stationNum, stationName, exitedCount, forgottenCount }) {
     const gameUrl = `${window.location.origin}${window.location.pathname}`;
-    const bagText = forgottenCount === 0 ? '★3(忘れ物ゼロ)' : `忘れ物${forgottenCount}個`;
+    const bagText = forgottenCount === 0 ? '忘れ物0' : `忘れ物${forgottenCount}`;
     const text =
-      `【電車2048エンドレス！】スコア ${score.toLocaleString()}点` +
-      `（ST.${stationNum} ${stationName}／降車${exitedCount}人／${bagText}）を達成！\n` +
+      `電車2048エンドレス ${score.toLocaleString()}点（ST.${stationNum} ${stationName} / 降車${exitedCount} / ${bagText}）\n` +
       `#電車2048 #ブラウザゲーム\n`;
     const shareUrl =
       `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
@@ -1545,6 +1665,8 @@
     isGameOver = false;
     activePointer = null;
     els.fxLayer.innerHTML = '';
+    if (els.stationTransit) els.stationTransit.hidden = true;
+    els.trainCar.classList.remove('is-departing');
     els.resultModal.hidden = true;
     setDefaultGuide();
     renderAll();
@@ -1555,6 +1677,8 @@
     state = undoStack.pop();
     isGameOver = false;
     els.fxLayer.innerHTML = '';
+    if (els.stationTransit) els.stationTransit.hidden = true;
+    els.trainCar.classList.remove('is-departing');
     els.resultModal.hidden = true;
     sfx.tap();
     setDefaultGuide();
@@ -1574,12 +1698,12 @@
     });
 
     sfx.muted = save.muted;
-    els.soundIcon.textContent = sfx.muted ? '🔇' : '🔊';
+    els.soundIcon.innerHTML = sfx.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
     els.btnSound.addEventListener('click', () => {
       sfx.muted = !sfx.muted;
       save.muted = sfx.muted;
       persistSave();
-      els.soundIcon.textContent = sfx.muted ? '🔇' : '🔊';
+      els.soundIcon.innerHTML = sfx.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
       if (!sfx.muted) sfx.tap();
     });
 
