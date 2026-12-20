@@ -132,7 +132,11 @@
     modalTitle: document.getElementById('modal-title'),
     modalStars: document.getElementById('modal-stars'),
     resultScoreBig: document.getElementById('result-score-big'),
-    modalDesc: document.getElementById('modal-desc'),
+    resStationVal: document.getElementById('res-station-val'),
+    resStationSub: document.getElementById('res-station-sub'),
+    resExitedVal: document.getElementById('res-exited-val'),
+    resBagsVal: document.getElementById('res-bags-val'),
+    resLostVal: document.getElementById('res-lost-val'),
     modalActions: document.getElementById('modal-actions'),
     helpModal: document.getElementById('help-modal'),
     btnCloseHelp: document.getElementById('btn-close-help'),
@@ -290,6 +294,7 @@
       score: src.score,
       exitedCount: src.exitedCount,
       forgottenCount: src.forgottenCount,
+      clearedBags: src.clearedBags || 0,
       runSeed: src.runSeed || 1,
     };
   }
@@ -426,6 +431,7 @@
       score: 0,
       exitedCount: 0,
       forgottenCount: 0,
+      clearedBags: 0,
       runSeed: Math.floor(Math.random() * 100000) + 1,
     };
   }
@@ -691,6 +697,7 @@
                   seatPax.bags = (seatPax.bags || 0) + bagVal;
                   const pts = 60 * bagVal;
                   s.score += pts;
+                  s.clearedBags = (s.clearedBags || 0) + bagVal;
                   events.push({ type: 'bench_pickup', side, row: cy, bags: bagVal, pts });
                   movedAny = true;
                   aisleProgress = true;
@@ -753,6 +760,7 @@
                 mergedAt.add(mKey);
                 const pts = 60 * bagVal;
                 s.score += pts;
+                s.clearedBags = (s.clearedBags || 0) + bagVal;
                 events.push({ type: 'pickup', col: nx, row: ny, pts });
                 movedAny = true;
                 aisleProgress = true;
@@ -771,6 +779,7 @@
                 mergedAt.add(mKey);
                 const pts = 60 * bagVal;
                 s.score += pts;
+                s.clearedBags = (s.clearedBags || 0) + bagVal;
                 events.push({ type: 'pickup', col: nx, row: ny, pts });
                 movedAny = true;
                 aisleProgress = true;
@@ -809,6 +818,7 @@
                 grid[ny][nx] = null;
                 s.pieces = s.pieces.filter((p) => p.id !== target.id);
                 s.score += 200;
+                s.clearedBags = (s.clearedBags || 0) + sum;
                 events.push({ type: 'clear_black', col: nx, row: ny });
               } else {
                 target.count = sum;
@@ -1245,6 +1255,7 @@
           const targetK = blackBags[0];
           state.pieces = state.pieces.filter((p) => p.id !== targetK.id);
           state.score += 100;
+          state.clearedBags = (state.clearedBags || 0) + (targetK.count || 1);
           spawnBubble(targetK.pos[0], targetK.pos[1], '+100', 'good');
         }
 
@@ -1507,6 +1518,7 @@
       const bagVal = blocker.count || 1;
       const pts = 60 * bagVal;
       state.score += pts;
+      state.clearedBags = (state.clearedBags || 0) + bagVal;
       state.pieces = state.pieces.filter((p) => p.id !== blocker.id);
       state.pieces.push({
         id: `pc_${nextUid++}`,
@@ -1628,9 +1640,10 @@
 
     const stationNum = getStationNumber();
     const stationName = getStationName(stationNum);
+    const clearedBags = state.clearedBags || 0;
     let stars = 1;
-    if (state.forgottenCount === 0) stars = 3;
-    else if (state.forgottenCount <= 3) stars = 2;
+    if (state.score >= 10000) stars = 3;
+    else if (state.score >= 5000) stars = 2;
 
     els.modalBadge.textContent = isNewRecord ? 'NEW RECORD' : 'TRAIN FULL';
     els.modalBadge.classList.toggle('is-record', isNewRecord);
@@ -1641,8 +1654,11 @@
     });
 
     els.resultScoreBig.textContent = `${state.score.toLocaleString()} pts`;
-    els.modalDesc.textContent =
-      `ST.${stationNum} ${stationName} / 降車 ${state.exitedCount} / 忘れ物 ${state.forgottenCount}`;
+    els.resStationVal.textContent = `ST.${stationNum}`;
+    els.resStationSub.textContent = stationName;
+    els.resExitedVal.textContent = `${state.exitedCount}`;
+    els.resBagsVal.textContent = `${clearedBags}`;
+    els.resLostVal.textContent = `${state.forgottenCount}`;
 
     els.modalActions.innerHTML = '';
     if (undoStack.length > 0) {
@@ -1672,7 +1688,7 @@
         stationNum,
         stationName,
         exitedCount: state.exitedCount,
-        forgottenCount: state.forgottenCount,
+        clearedBags,
       });
     });
     els.modalActions.appendChild(shareBtn);
@@ -1680,11 +1696,10 @@
     els.resultModal.hidden = false;
   }
 
-  function shareToX({ score, stationNum, stationName, exitedCount, forgottenCount }) {
+  function shareToX({ score, stationNum, stationName, exitedCount, clearedBags }) {
     const gameUrl = `${window.location.origin}${window.location.pathname}`;
-    const bagText = forgottenCount === 0 ? '忘れ物0' : `忘れ物${forgottenCount}`;
     const text =
-      `電車2048エンドレス ${score.toLocaleString()}点（ST.${stationNum} ${stationName} / 降車${exitedCount} / ${bagText}）\n` +
+      `電車2048エンドレス ${score.toLocaleString()}点（${stationNum}駅 ${stationName} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
       `#電車2048 #ブラウザゲーム\n`;
     const shareUrl =
       `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
