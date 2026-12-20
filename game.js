@@ -370,21 +370,58 @@
   }
 
   function createInitialState() {
+    const startColors = ['red', 'blue'];
+    const leftBench = Array(ROWS).fill(null);
+    const rightBench = Array(ROWS).fill(null);
+
+    // 座席2人を左右ベンチのランダムな合法位置へ配置（他色の隣には初期配置しない）
+    for (let i = 0; i < 2; i++) {
+      const candidates = [];
+      const col = startColors[Math.floor(Math.random() * startColors.length)];
+      for (const bench of [leftBench, rightBench]) {
+        for (let r = 0; r < ROWS; r++) {
+          if (checkSeatAllowed(bench, r, col).ok) {
+            candidates.push({ bench, row: r });
+          }
+        }
+      }
+      if (candidates.length > 0) {
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        pick.bench[pick.row] = { id: `bp_${nextUid++}`, color: col, count: 1, bags: 0 };
+      }
+    }
+
+    // 通路3人を重複なしのランダムマスへ配置（赤・青を最低1人ずつ含める）
+    const aisleCells = [];
+    for (let c = 1; c <= 3; c++) {
+      for (let r = 0; r < ROWS; r++) aisleCells.push([c, r]);
+    }
+    for (let i = aisleCells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [aisleCells[i], aisleCells[j]] = [aisleCells[j], aisleCells[i]];
+    }
+
+    const paxColors = ['red', 'blue', startColors[Math.floor(Math.random() * startColors.length)]];
+    for (let i = paxColors.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [paxColors[i], paxColors[j]] = [paxColors[j], paxColors[i]];
+    }
+
+    const pieces = paxColors.map((col, idx) => ({
+      id: `pc_${nextUid++}`,
+      kind: 'P',
+      color: col,
+      pos: aisleCells[idx],
+      bags: 0,
+      count: 1,
+      ttl: 0,
+      justSpawned: false,
+    }));
+
     return {
-      leftBench: [
-        { id: `bp_${nextUid++}`, color: 'blue', count: 1, bags: 0 },
-        { id: `bp_${nextUid++}`, color: 'blue', count: 1, bags: 0 },
-        null,
-        null,
-        null,
-        null,
-      ],
-      rightBench: [null, null, null, null, null, null],
-      pieces: [
-        { id: `pc_${nextUid++}`, kind: 'P', color: 'blue', pos: [1, 2], bags: 0, count: 1, ttl: 0, justSpawned: false },
-        { id: `pc_${nextUid++}`, kind: 'P', color: 'red', pos: [2, 3], bags: 0, count: 1, ttl: 0, justSpawned: false },
-        { id: `pc_${nextUid++}`, kind: 'P', color: 'blue', pos: [3, 1], bags: 0, count: 1, ttl: 0, justSpawned: false },
-      ],
+      leftBench,
+      rightBench,
+      pieces,
       moves: 0,
       score: 0,
       exitedCount: 0,
