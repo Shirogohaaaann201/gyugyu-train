@@ -41,6 +41,66 @@
   const SVG_LOCK =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
+  const PAX_PALETTE = {
+    red: { top: '#f87171', main: '#ef4444', dark: '#b91c1c' },
+    blue: { top: '#60a5fa', main: '#2563eb', dark: '#1d4ed8' },
+    green: { top: '#34d399', main: '#10b981', dark: '#047857' },
+    yellow: { top: '#fef08a', main: '#eab308', dark: '#a16207' },
+  };
+
+  function createKokeshiSvg(color, seated = false) {
+    const p = PAX_PALETTE[color] || PAX_PALETTE.blue;
+    if (seated) {
+      const bodyPath =
+        'M16 50 C14 40 16 32 23 30 L41 30 C48 32 50 40 48 50 C48 53 45 54 41 54 L23 54 C19 54 16 53 16 50 Z';
+      return (
+        `<svg class="kokeshi-svg is-seated" viewBox="0 0 64 64" aria-hidden="true">` +
+        `<ellipse cx="32" cy="56" rx="18" ry="4" fill="rgba(15,23,42,0.28)"/>` +
+        `<g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round">` +
+        `<ellipse cx="25" cy="54" rx="4.6" ry="2.8"/>` +
+        `<ellipse cx="39" cy="54" rx="4.6" ry="2.8"/>` +
+        `<path d="${bodyPath}"/>` +
+        `<circle cx="32" cy="21" r="12.5"/>` +
+        `</g>` +
+        `<ellipse cx="25" cy="54" rx="4.4" ry="2.6" fill="#334155"/>` +
+        `<ellipse cx="39" cy="54" rx="4.4" ry="2.6" fill="#334155"/>` +
+        `<path d="${bodyPath}" fill="${p.main}" stroke="rgba(15,23,42,0.2)" stroke-width="1.2"/>` +
+        `<path d="M19 37 C22 33 27 31 32 31 C37 31 42 33 45 37 C40 35 24 35 19 37 Z" fill="${p.top}" opacity="0.45"/>` +
+        `<path d="M17.5 48 L46.5 48 C46.5 52 44 53.5 40 53.5 L24 53.5 C20 53.5 17.5 52 17.5 48 Z" fill="${p.dark}" opacity="0.42"/>` +
+        `<path d="M27.5 30.5 L32 36 L36.5 30.5" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<circle cx="32" cy="21" r="12.5" fill="#fde0c2" stroke="rgba(71,44,24,0.28)" stroke-width="1.2"/>` +
+        `<path d="M19.6 20 A12.5 12.5 0 0 1 44.4 20 C42 15 37.5 13 32 13 C26.5 13 22 15 19.6 20 Z" fill="#27221f"/>` +
+        `<circle cx="27.6" cy="23.2" r="1.6" fill="#27221f"/>` +
+        `<circle cx="36.4" cy="23.2" r="1.6" fill="#27221f"/>` +
+        `<ellipse cx="24.3" cy="25.6" rx="2.1" ry="1.2" fill="#f87171" opacity="0.32"/>` +
+        `<ellipse cx="39.7" cy="25.6" rx="2.1" ry="1.2" fill="#f87171" opacity="0.32"/>` +
+        `</svg>`
+      );
+    }
+
+    const bodyPath =
+      'M17 53 C15 41 17 31 24 28 L40 28 C47 31 49 41 47 53 C47 56.5 44 58 40 58 L24 58 C20 58 17 56.5 17 53 Z';
+    return (
+      `<svg class="kokeshi-svg is-standing" viewBox="0 0 64 64" aria-hidden="true">` +
+      `<ellipse cx="32" cy="58.5" rx="16.5" ry="3.8" fill="rgba(15,23,42,0.22)"/>` +
+      `<g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round">` +
+      `<path d="${bodyPath}"/>` +
+      `<circle cx="32" cy="19" r="13"/>` +
+      `</g>` +
+      `<path d="${bodyPath}" fill="${p.main}" stroke="rgba(15,23,42,0.2)" stroke-width="1.2"/>` +
+      `<path d="M20 35 C23 31 27.5 29.5 32 29.5 C36.5 29.5 41 31 44 35 C39 33 25 33 20 35 Z" fill="${p.top}" opacity="0.48"/>` +
+      `<path d="M18 52 L46 52 C46 56 43.5 57.5 39.5 57.5 L24.5 57.5 C20.5 57.5 18 56 18 52 Z" fill="${p.dark}" opacity="0.38"/>` +
+      `<path d="M27.5 29 L32 35.5 L36.5 29" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<circle cx="32" cy="19" r="13" fill="#fde0c2" stroke="rgba(71,44,24,0.28)" stroke-width="1.2"/>` +
+      `<path d="M19.1 18 A13 13 0 0 1 44.9 18 C42.4 13 37.8 11 32 11 C26.2 11 21.6 13 19.1 18 Z" fill="#27221f"/>` +
+      `<circle cx="27.5" cy="21.6" r="1.65" fill="#27221f"/>` +
+      `<circle cx="36.5" cy="21.6" r="1.65" fill="#27221f"/>` +
+      `<ellipse cx="24" cy="24.2" rx="2.2" ry="1.25" fill="#f87171" opacity="0.32"/>` +
+      `<ellipse cx="40" cy="24.2" rx="2.2" ry="1.25" fill="#f87171" opacity="0.32"/>` +
+      `</svg>`
+    );
+  }
+
   // DOM 参照
   const els = {
     stationTag: document.getElementById('station-tag'),
@@ -49,10 +109,10 @@
     bestVal: document.getElementById('best-val'),
     exitedChip: document.getElementById('exited-chip'),
     lostChip: document.getElementById('lost-chip'),
-    guideBar: document.getElementById('guide-bar'),
-    guideIcon: document.getElementById('guide-icon'),
-    guideText: document.getElementById('guide-text'),
     lineSign: document.getElementById('train-line-sign'),
+    signClosedBadge: document.getElementById('sign-closed-badge'),
+    signClosedDot: document.getElementById('sign-closed-dot'),
+    signClosedText: document.getElementById('sign-closed-text'),
     trainViewport: document.getElementById('game-board'),
     trainCar: document.getElementById('train-car'),
     topDoorBar: document.getElementById('top-door-bar'),
@@ -154,7 +214,6 @@
   let isAnimating = false;
   let isGameOver = false;
   let nextUid = 1;
-  let guideTimer = null;
   let activePointer = null;
 
   function generatePlayerId() {
@@ -899,15 +958,7 @@
 
         const inner = document.createElement('div');
         inner.className = 'bench-pax-inner';
-        const legs = document.createElement('div');
-        legs.className = 'seated-legs';
-        const torso = document.createElement('div');
-        torso.className = 'seated-torso';
-        const head = document.createElement('div');
-        head.className = 'seated-head';
-        torso.appendChild(head);
-        inner.appendChild(legs);
-        inner.appendChild(torso);
+        inner.innerHTML = createKokeshiSvg(pax.color, true);
         if (cnt > 1) {
           const badge = document.createElement('span');
           badge.className = 'bench-count-badge';
@@ -951,9 +1002,7 @@
       );
       const token = document.createElement('div');
       token.className = `pax-token color-${piece.color}`;
-      const head = document.createElement('div');
-      head.className = 'pax-token-head';
-      token.appendChild(head);
+      token.innerHTML = createKokeshiSvg(piece.color, false);
       if (cnt > 1) {
         const countBadge = document.createElement('span');
         countBadge.className = 'pax-count-badge';
@@ -1046,6 +1095,16 @@
     if (!els.trainCar.classList.contains('is-departing')) {
       els.lineSign.textContent = `停車中 ・ ${stationName}`;
     }
+    const cfg = getUnlockedConfig(stationNum, state.runSeed);
+    if (els.signClosedBadge) {
+      if (cfg.closedColor && !els.trainCar.classList.contains('is-departing')) {
+        els.signClosedDot.className = `sign-closed-dot dot-${cfg.closedColor}`;
+        els.signClosedText.textContent = `${COLOR_LABELS[cfg.closedColor]} ×`;
+        els.signClosedBadge.hidden = false;
+      } else {
+        els.signClosedBadge.hidden = true;
+      }
+    }
     els.scoreVal.textContent = state.score.toLocaleString();
     els.bestVal.textContent = Math.max(save.bestScore, state.score).toLocaleString();
     els.exitedChip.textContent = `降 ${state.exitedCount}`;
@@ -1062,54 +1121,14 @@
     syncPiecesDom();
   }
 
-  // ================= ガイド＆演出 =================
-  function setGuideDot(dotColor = '') {
-    els.guideIcon.className = dotColor ? `guide-dot dot-${dotColor}` : 'guide-dot';
-  }
-
-  function setDefaultGuide() {
-    clearTimeout(guideTimer);
-    els.guideBar.classList.remove('is-alert', 'is-success');
-    const st = getStationNumber();
-    const cfg = getUnlockedConfig(st, state.runSeed);
-    if (cfg.closedColor) {
-      setGuideDot(cfg.closedColor);
-      els.guideText.textContent = `${COLOR_LABELS[cfg.closedColor]} 出口なし（4席降車 / 次駅開放）`;
-    } else if (st < 3) {
-      setGuideDot();
-      els.guideText.textContent = 'スワイプで移動 / 同色ドア・4席で降車';
-    } else if (st < 5) {
-      setGuideDot();
-      els.guideText.textContent = '色荷物は4手以内に回収';
-    } else if (st === 5) {
-      setGuideDot();
-      els.guideText.textContent = '黒荷物は×4合体か4席降車で消去';
-    } else {
-      setGuideDot();
-      els.guideText.textContent = '駅ごとに出口配置が変更';
-    }
-  }
-
-  function flashGuide(text, tone = 'alert', ms = 1600, dotColor = '') {
-    clearTimeout(guideTimer);
-    els.guideBar.classList.remove('is-alert', 'is-success');
-    if (tone === 'alert') els.guideBar.classList.add('is-alert');
-    if (tone === 'success') els.guideBar.classList.add('is-success');
-    setGuideDot(dotColor);
-    els.guideText.textContent = text;
-    guideTimer = setTimeout(setDefaultGuide, ms);
-  }
-
+  // ================= 駅移動＆FX演出 =================
   async function playStationTransit(stationNum, cfg) {
     if (!els.stationTransit) return;
     const stName = getStationName(stationNum);
     let subText = '';
-    if (stationNum === 3) subText = '緑・色荷物 追加';
-    else if (stationNum === 5) subText = '黄・黒荷物 追加';
+    if (stationNum === 3) subText = '緑・色荷物';
+    else if (stationNum === 5) subText = '黄・黒荷物';
     else if (cfg.closedColor) subText = `${COLOR_LABELS[cfg.closedColor]} 出口なし`;
-    else if (stationNum === 6) subText = '出口入れ替え開始';
-    else if (stationNum >= 8 && stationNum % 2 === 1) subText = '全出口開放';
-    else if (stationNum >= 7) subText = '出口入れ替え';
 
     els.transitName.textContent = stName;
     if (subText) {
@@ -1120,6 +1139,7 @@
     }
 
     els.lineSign.textContent = `走行中 → ${stName}`;
+    if (els.signClosedBadge) els.signClosedBadge.hidden = true;
     els.trainCar.classList.add('is-departing');
     els.stationTransit.hidden = false;
     void els.stationTransit.offsetWidth;
@@ -1134,7 +1154,7 @@
     await delay(380);
     els.stationTransit.hidden = true;
     els.trainCar.classList.remove('is-departing');
-    els.lineSign.textContent = `停車中 ・ ${stName}`;
+    renderHeader();
   }
 
   function spawnBubble(col, row, text, tone = 'normal') {
@@ -1172,10 +1192,11 @@
           Math.max(0, peopleCount - indices.length) * 80 +
           totalBags * 100;
 
+        const midRow = (indices[0] + indices[indices.length - 1]) / 2;
         indices.forEach((r) => {
-          spawnBubble(col, r, '降車', 'good');
           benchArr[r] = null;
         });
+        spawnBubble(col, midRow, `+${clearPts}`, 'good');
 
         state.score += clearPts;
         state.exitedCount += peopleCount;
@@ -1187,10 +1208,7 @@
           const targetK = blackBags[0];
           state.pieces = state.pieces.filter((p) => p.id !== targetK.id);
           state.score += 100;
-          spawnBubble(targetK.pos[0], targetK.pos[1], '掃除 +100', 'good');
-          flashGuide(`4席降車・黒掃除 +${clearPts + 100}`, 'success', 1800);
-        } else {
-          flashGuide(`${indices.length}席降車 +${clearPts}`, 'success', 1600);
+          spawnBubble(targetK.pos[0], targetK.pos[1], '+100', 'good');
         }
 
         sfx.benchClear4();
@@ -1227,14 +1245,12 @@
           p.justPopped = true;
           state.forgottenCount += 1;
           anyExpired = true;
-          spawnBubble(p.pos[0], p.pos[1], '黒化', 'warn');
         }
       }
     }
 
     if (anyExpired) {
       sfx.expireWarn();
-      flashGuide('荷物が黒化', 'alert', 1600);
     }
 
     // 2. 新しい乗客／荷物の乗車スポーン
@@ -1305,7 +1321,6 @@
     // 3. 駅到着演出（発車→停車）
     if (stationNum > prevStation) {
       await playStationTransit(stationNum, stationCfg);
-      setDefaultGuide();
     } else {
       renderHeader();
       renderDoorsAndFloor();
@@ -1334,17 +1349,11 @@
 
     if (!movedAny) {
       sfx.bump();
-      let flashedFull = false;
       events.forEach((ev) => {
         if (ev.type === 'refuse_seat') {
-          spawnBubble(ev.col, ev.row, '隣が他色', 'warn');
-          flashGuide('同色の隣か空席並びへ', 'alert', 1400);
+          spawnBubble(ev.col, ev.row, '×', 'warn');
         } else if (ev.type === 'full_bag') {
-          spawnBubble(ev.col, ev.row, `満杯 /${ev.maxBags}`, 'warn');
-          if (!flashedFull) {
-            flashGuide('荷物上限（人数×2）', 'alert', 1400);
-            flashedFull = true;
-          }
+          spawnBubble(ev.col, ev.row, '満杯', 'warn');
         }
       });
       return;
@@ -1378,7 +1387,7 @@
         spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `×${ev.count} +${ev.pts}`, 'good');
       } else if (ev.type === 'bench_pickup') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `預 +${ev.pts}`, 'good');
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `+${ev.pts}`, 'good');
       } else if (ev.type === 'merge_bag') {
         if (!playedMerge) { sfx.merge(); playedMerge = true; }
         spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'good');
@@ -1387,11 +1396,10 @@
         spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'normal');
       } else if (ev.type === 'clear_black') {
         sfx.benchClear4();
-        spawnBubble(ev.col, ev.row, '消去 +200', 'good');
-        flashGuide('黒荷物×4を消去', 'success', 1600);
+        spawnBubble(ev.col, ev.row, '+200', 'good');
       } else if (ev.type === 'seat') {
         if (!playedSeat) { sfx.seat(); playedSeat = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `着席 +${ev.pts || 30}`, 'good');
+        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `+${ev.pts || 30}`, 'good');
       } else if (ev.type === 'exit') {
         if (!playedExit) { sfx.exitDoor(); playedExit = true; }
         const gate = document.querySelector(
@@ -1403,9 +1411,9 @@
         }
         spawnBubble(ev.col, ev.row, `+${ev.pts}`, 'good');
       } else if (ev.type === 'refuse_seat') {
-        spawnBubble(ev.col, ev.row, '隣が他色', 'warn');
+        spawnBubble(ev.col, ev.row, '×', 'warn');
       } else if (ev.type === 'full_bag') {
-        spawnBubble(ev.col, ev.row, `満杯 /${ev.maxBags}`, 'warn');
+        spawnBubble(ev.col, ev.row, '満杯', 'warn');
       }
     }
 
@@ -1429,10 +1437,7 @@
         el.classList.add('shake-locked');
       }
       if (res.reason === 'bag_full') {
-        spawnBubble(res.aisleCol, row, `満杯 /${res.maxBags}`, 'warn');
-        flashGuide('荷物上限（人数×2）', 'alert', 1400);
-      } else {
-        flashGuide('前が塞がり中', 'alert', 1200);
+        spawnBubble(res.aisleCol, row, '満杯', 'warn');
       }
       return;
     }
@@ -1461,7 +1466,6 @@
       sfx.seat();
       renderBench();
       syncPiecesDom();
-      spawnBubble(aisleCol, row, '離席', 'good');
     } else if (mode === 'pickup') {
       const bagVal = blocker.count || 1;
       const pts = 60 * bagVal;
@@ -1668,7 +1672,6 @@
     if (els.stationTransit) els.stationTransit.hidden = true;
     els.trainCar.classList.remove('is-departing');
     els.resultModal.hidden = true;
-    setDefaultGuide();
     renderAll();
   }
 
@@ -1681,7 +1684,6 @@
     els.trainCar.classList.remove('is-departing');
     els.resultModal.hidden = true;
     sfx.tap();
-    setDefaultGuide();
     renderAll();
   }
 

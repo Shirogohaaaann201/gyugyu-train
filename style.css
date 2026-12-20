@@ -240,56 +240,6 @@ body {
   border-color: #fecdd3;
 }
 
-/* ================= 1行ガイドバー ================= */
-.guide-bar {
-  flex: 0 0 auto;
-  background: linear-gradient(90deg, #fff9db, #fef3c7);
-  border: 1px solid #f6d57a;
-  border-radius: 10px;
-  padding: 4px 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #7c4a03;
-  min-height: 27px;
-}
-
-.guide-bar.is-alert {
-  background: linear-gradient(90deg, #ffe4e6, #fecdd3);
-  border-color: #fda4af;
-  color: #9f1239;
-}
-
-.guide-bar.is-success {
-  background: linear-gradient(90deg, #d1fae5, #a7f3d0);
-  border-color: #6ee7b7;
-  color: #065f46;
-}
-
-.guide-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #d97706;
-  flex-shrink: 0;
-}
-
-.guide-bar.is-alert .guide-dot { background: #e11d48; }
-.guide-bar.is-success .guide-dot { background: #059669; }
-.guide-dot.dot-red { background: var(--c-red); }
-.guide-dot.dot-blue { background: var(--c-blue); }
-.guide-dot.dot-green { background: var(--c-green); }
-.guide-dot.dot-yellow { background: var(--c-yellow); }
-
-.guide-text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* ================= 2.5D 電車エリア ================= */
 .train-viewport {
   flex: 1 1 0;
@@ -371,6 +321,35 @@ body {
   background: #22c55e;
   box-shadow: 0 0 6px #4ade80;
 }
+
+.sign-closed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sign-closed-badge[hidden] { display: none; }
+
+.sign-closed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.sign-closed-dot.dot-red { background: var(--c-red); }
+.sign-closed-dot.dot-blue { background: var(--c-blue); }
+.sign-closed-dot.dot-green { background: var(--c-green); }
+.sign-closed-dot.dot-yellow { background: var(--c-yellow); }
 
 .safety-line {
   width: 85%;
@@ -663,7 +642,7 @@ body {
 .piece-layer { z-index: 5; }
 .fx-layer { z-index: 15; }
 
-/* ================= ロングシート座り客 ================= */
+/* ================= ロングシート座り客（コケシ風） ================= */
 .bench-pax {
   position: absolute;
   top: 0;
@@ -671,7 +650,7 @@ body {
   pointer-events: auto;
   touch-action: none;
   cursor: pointer;
-  padding: 3px;
+  padding: 2px;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
@@ -684,74 +663,16 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  padding-left: 14%;
-}
-
-.bench-pax.is-right .bench-pax-inner { transform: scaleX(-1); }
-
-.seated-legs {
-  position: absolute;
-  right: 8%;
-  width: 34%;
-  height: 48%;
-  background: linear-gradient(90deg, #1e293b, #334155);
-  border-radius: 3px 6px 6px 3px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 2px 2px 3px rgba(0, 0, 0, 0.25);
-}
-
-.seated-legs::after {
-  content: "";
-  position: absolute;
-  right: -2px;
-  top: 18%;
-  bottom: 18%;
-  width: 4px;
-  border-radius: 2px;
-  background: #0f172a;
-}
-
-.seated-torso {
-  position: relative;
-  z-index: 2;
-  width: 54%;
-  height: 76%;
-  border-radius: 9px 11px 11px 9px;
-  background: var(--outfit, #38bdf8);
-  border: 2px solid rgba(255, 255, 255, 0.88);
-  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.34), inset -2px 0 0 rgba(0, 0, 0, 0.16);
-  display: flex;
-  align-items: center;
   justify-content: center;
 }
 
-.seated-head {
-  position: relative;
-  width: 68%;
-  aspect-ratio: 1 / 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 65% 50%, #ffe8d2, #f3be94);
-  border: 1px solid rgba(71, 44, 24, 0.35);
-  transform: translateX(18%);
-  overflow: hidden;
+.kokeshi-svg {
+  width: 92%;
+  height: 92%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.3));
 }
-
-.seated-head::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  left: -2px;
-  width: 50%;
-  background: #27221f;
-  border-radius: 50% 25% 25% 50%;
-}
-
-.bench-pax.color-red { --outfit: linear-gradient(180deg, #f87171, var(--c-red)); }
-.bench-pax.color-blue { --outfit: linear-gradient(180deg, #60a5fa, var(--c-blue)); }
-.bench-pax.color-green { --outfit: linear-gradient(180deg, #34d399, var(--c-green)); }
-.bench-pax.color-yellow { --outfit: linear-gradient(180deg, #fde047, var(--c-yellow)); }
 
 .bench-pax.shake-locked .bench-pax-inner { animation: lockedShake 0.28s ease; }
 
@@ -767,7 +688,7 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  padding: 4px;
+  padding: 2px;
   pointer-events: auto;
   touch-action: none;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
@@ -801,48 +722,17 @@ body {
 .pax-token {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  background: var(--token-bg, #38bdf8);
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.24), inset 0 2px 3px rgba(255, 255, 255, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
 }
 
-.pax-token.color-red { --token-bg: linear-gradient(180deg, #f87171, var(--c-red)); }
-.pax-token.color-blue { --token-bg: linear-gradient(180deg, #60a5fa, var(--c-blue)); }
-.pax-token.color-green { --token-bg: linear-gradient(180deg, #34d399, var(--c-green)); }
-.pax-token.color-yellow { --token-bg: linear-gradient(180deg, #fde047, var(--c-yellow)); }
-
-.pax-token-head {
-  width: 56%;
-  aspect-ratio: 1 / 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffe6d0, #f5c39c);
-  border: 1.5px solid rgba(51, 30, 15, 0.35);
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.28);
-  position: relative;
-  overflow: hidden;
-}
-
-.pax-token-head::before {
-  content: "";
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  right: -2px;
-  height: 46%;
-  background: #27221f;
-  border-radius: 50% 50% 30% 30%;
-}
-
 .carried-bag-pill,
 .bench-bag-pill {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
+  bottom: 2px;
+  right: 1px;
   z-index: 4;
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid #334155;
@@ -897,8 +787,8 @@ body {
 .pax-count-badge,
 .bench-count-badge {
   position: absolute;
-  top: -2px;
-  left: -2px;
+  top: 1px;
+  left: 1px;
   z-index: 4;
   background: #0f172a;
   color: #fde047;
@@ -910,11 +800,6 @@ body {
   border: 1px solid #fff;
   white-space: nowrap;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-.bench-pax.is-right .bench-count-badge,
-.bench-pax.is-right .bench-bag-pill {
-  transform: scaleX(-1);
 }
 
 /* 荷物 */
@@ -1248,6 +1133,5 @@ body {
 @media (max-height: 670px) {
   .app-shell { gap: 4px; padding: 4px 14px 6px; }
   .game-header { padding: 5px 8px; gap: 3px; }
-  .guide-bar { padding: 3px 8px; min-height: 24px; font-size: 11px; }
   .ad-footer { margin-top: 4px; padding-top: 6px; }
 }

@@ -31,14 +31,20 @@
 
         <div class="header-actions">
           <button id="btn-help" class="icon-btn icon-only" type="button" title="ルール" aria-label="ルール">
-            <span class="btn-glyph">?</span>
+            <span class="svg-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.6 2.6 0 0 1 5 .8c0 1.7-2.6 2.2-2.6 3.7"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg>
+            </span>
           </button>
           <button id="btn-undo" class="icon-btn" type="button" title="1手戻す" aria-label="1手戻す">
-            <span class="btn-glyph">↶</span>
+            <span class="svg-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            </span>
             <span class="btn-txt">戻す</span>
           </button>
           <button id="btn-reset" class="icon-btn" type="button" title="やり直す" aria-label="やり直す">
-            <span class="btn-glyph">↻</span>
+            <span class="svg-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            </span>
             <span class="btn-txt">最初</span>
           </button>
           <button id="btn-sound" class="icon-btn icon-only" type="button" title="音" aria-label="音切替">
@@ -66,12 +72,6 @@
       </div>
     </header>
 
-    <!-- 1行ガイドバー -->
-    <div class="guide-bar" id="guide-bar" role="status" aria-live="polite">
-      <span class="guide-dot" id="guide-icon" aria-hidden="true"></span>
-      <span class="guide-text" id="guide-text">スワイプで移動 / 同色ドア・4席で降車</span>
-    </div>
-
     <!-- メインゲームエリア（5x6 2.5D電車） -->
     <main class="train-viewport" id="game-board">
       <div class="train-car" id="train-car">
@@ -80,6 +80,10 @@
           <div class="destination-sign">
             <span class="sign-dot"></span>
             <span class="sign-text" id="train-line-sign">停車中 ・ 渋谷</span>
+            <span class="sign-closed-badge" id="sign-closed-badge" hidden>
+              <span class="sign-closed-dot" id="sign-closed-dot"></span>
+              <span id="sign-closed-text">黄 ×</span>
+            </span>
           </div>
           <div class="top-door-bar" id="top-door-bar"></div>
         </div>
