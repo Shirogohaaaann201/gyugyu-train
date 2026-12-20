@@ -4,6 +4,7 @@
   const COLS = 5;
   const ROWS = 6;
   const MOVES_PER_STATION = 8;
+  const STATIONS_PER_LAP = 5;
   const BAG_INITIAL_TTL = 4;
   const BAGS_PER_PERSON_LIMIT = 2;
   const IS_PRODUCTION = false; // 本番公開時（忍者AdMaxタグ設置後）に true へ切替
@@ -96,6 +97,7 @@
 
   // DOM 参照
   const els = {
+    stationPill: document.getElementById('station-pill'),
     stationTag: document.getElementById('station-tag'),
     stationNext: document.getElementById('station-next'),
     scoreVal: document.getElementById('score-val'),
@@ -125,6 +127,7 @@
     modalTitle: document.getElementById('modal-title'),
     resultScoreBig: document.getElementById('result-score-big'),
     resStationVal: document.getElementById('res-station-val'),
+    resStationSub: document.getElementById('res-station-sub'),
     resExitedVal: document.getElementById('res-exited-val'),
     resBagsVal: document.getElementById('res-bags-val'),
     resLostVal: document.getElementById('res-lost-val'),
@@ -134,6 +137,8 @@
     adContainer: document.getElementById('ad-container'),
     adPlaceholder: document.getElementById('ad-placeholder'),
     stationTransit: document.getElementById('station-transit'),
+    transitCard: document.getElementById('transit-card'),
+    transitEyebrow: document.getElementById('transit-eyebrow'),
     transitName: document.getElementById('transit-name'),
     transitSub: document.getElementById('transit-sub'),
   };
@@ -182,6 +187,24 @@
     expireWarn() { this.tone(240, 175, 0.16, 'sawtooth', 0.055); }
     tap() { this.tone(420, 340, 0.05, 'sine', 0.055); }
 
+    mergeCombo(step = 0, big = false) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+      const f = scale[Math.min(step, scale.length - 1)];
+      this.tone(f * 0.9, f * 1.15, 0.13, 'sine', big ? 0.11 : 0.09);
+      if (big) this.tone(f * 1.5, f * 1.5, 0.18, 'triangle', 0.07, 0.035);
+    }
+
+    jolt() {
+      this.tone(180, 95, 0.14, 'sawtooth', 0.075, 0);
+      this.tone(120, 70, 0.16, 'triangle', 0.085, 0.06);
+    }
+
+    lapUp() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this.tone(f, f, 0.18, 'triangle', 0.09, i * 0.065);
+      });
+    }
+
     benchClear4() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         this.tone(f, f * 1.05, 0.15, 'sine', 0.1, i * 0.06);
@@ -190,7 +213,8 @@
 
     stationBell() {
       this.tone(659.25, 659.25, 0.12, 'triangle', 0.08, 0);
-      this.tone(783.99, 783.99, 0.18, 'triangle', 0.08, 0.11);
+      this.tone(783.99, 783.99, 0.16, 'triangle', 0.08, 0.09);
+      this.tone(1046.5, 1046.5, 0.2, 'sine', 0.07, 0.18);
     }
 
     gameOver() {
@@ -294,8 +318,15 @@
     return Math.floor(moves / MOVES_PER_STATION) + 1;
   }
 
+  function getLapInfo(stationNum = getStationNumber()) {
+    const lap = Math.floor((stationNum - 1) / STATIONS_PER_LAP) + 1;
+    const stInLap = ((stationNum - 1) % STATIONS_PER_LAP) + 1;
+    return { lap, stInLap };
+  }
+
   function getStationLabel(stationNum) {
-    return `ST.${stationNum}`;
+    const { lap, stInLap } = getLapInfo(stationNum);
+    return `L${lap} · ${stInLap}/${STATIONS_PER_LAP}`;
   }
 
   function seededRand(seed) {
@@ -307,12 +338,13 @@
   }
 
   function getClosedColorForStation(stationNum, runSeed) {
-    // ST.8以降の偶数駅のみ1色閉鎖（奇数駅は全色開放で必ず挽回可能にする）
-    if (stationNum < 8 || stationNum % 2 !== 0) return null;
+    // LAP 3以降（ST.11〜）の偶数駅のみ1色閉鎖（奇数駅は全色開放）
+    const { lap } = getLapInfo(stationNum);
+    if (lap < 3 || stationNum % 2 !== 0) return null;
     const pool = ['red', 'blue', 'green', 'yellow'];
     const rng = seededRand(runSeed * 7919 + stationNum * 104729 + 31);
     const pick = pool[Math.floor(rng() * pool.length)];
-    if (stationNum >= 10) {
+    if (stationNum >= 14) {
       const pr = seededRand(runSeed * 7919 + (stationNum - 2) * 104729 + 31);
       const prevPick = pool[Math.floor(pr() * pool.length)];
       if (pick === prevPick) return pool[(pool.indexOf(pick) + 1) % pool.length];
@@ -320,17 +352,39 @@
     return pick;
   }
 
+  function planStationJolts(stationNum, runSeed) {
+    const { lap, stInLap } = getLapInfo(stationNum);
+    // LAP 3以降の駅移動時（新LAP突入駅は除く）に急カーブ／急加減速を抽選
+    if (lap < 3 || stInLap === 1) return [];
+    const rng = seededRand(runSeed * 4211 + stationNum * 8191 + 17);
+    if (rng() >= 0.55) return [];
+    const dirs = [
+      { dx: -1, dy: 0, label: '急カーブ ←', cls: 'is-jolt-left' },
+      { dx: 1, dy: 0, label: '急カーブ →', cls: 'is-jolt-right' },
+      { dx: 0, dy: -1, label: '急ブレーキ ↑', cls: 'is-jolt-up' },
+      { dx: 0, dy: 1, label: '急加速 ↓', cls: 'is-jolt-down' },
+    ];
+    const count = lap >= 4 && rng() < 0.4 ? 2 : 1;
+    const picks = [];
+    for (let i = 0; i < count; i++) {
+      picks.push(dirs[Math.floor(rng() * dirs.length)]);
+    }
+    return picks;
+  }
+
   function getUnlockedConfig(stationNum, runSeed = state?.runSeed || 1) {
+    const { lap } = getLapInfo(stationNum);
     const colors = ['red', 'blue'];
     if (stationNum >= 3) colors.push('green');
     if (stationNum >= 5) colors.push('yellow');
 
-    if (stationNum <= 5) {
+    // LAP 1（ST.1〜5）は要素解放＆固定配置
+    if (lap === 1) {
       const doors = DOOR_SLOTS.slice(0, colors.length).map((slot, idx) => ({
         ...slot,
         color: colors[idx],
       }));
-      return { colors, doors, closedColor: null, closedSlots: [], shuffled: false };
+      return { colors, doors, closedColor: null, closedSlots: [], shuffled: false, lap };
     }
 
     const rng = seededRand(runSeed * 7919 + stationNum * 104729);
@@ -352,7 +406,7 @@
       }
     });
 
-    return { colors, doors, closedColor, closedSlots, shuffled: true };
+    return { colors, doors, closedColor, closedSlots, shuffled: true, lap };
   }
 
   function getDoorsMap(stationNum = getStationNumber(), runSeed = state?.runSeed || 1) {
@@ -999,7 +1053,8 @@
         inner.innerHTML = createKokeshiSvg(pax.color, true);
         if (cnt > 1) {
           const badge = document.createElement('span');
-          badge.className = 'bench-count-badge';
+          const tierCls = cnt >= 8 ? ' is-tier-8' : cnt >= 4 ? ' is-tier-4' : '';
+          badge.className = `bench-count-badge${tierCls}`;
           badge.textContent = `×${cnt}`;
           inner.appendChild(badge);
         }
@@ -1043,7 +1098,8 @@
       token.innerHTML = createKokeshiSvg(piece.color, false);
       if (cnt > 1) {
         const countBadge = document.createElement('span');
-        countBadge.className = 'pax-count-badge';
+        const tierCls = cnt >= 8 ? ' is-tier-8' : cnt >= 4 ? ' is-tier-4' : '';
+        countBadge.className = `pax-count-badge${tierCls}`;
         countBadge.textContent = `×${cnt}`;
         token.appendChild(countBadge);
       }
@@ -1073,7 +1129,8 @@
 
       if (piece.count > 1) {
         const cnt = document.createElement('span');
-        cnt.className = 'bag-count';
+        const tierCls = piece.count >= 8 ? ' is-tier-8' : piece.count >= 4 ? ' is-tier-4' : '';
+        cnt.className = `bag-count${tierCls}`;
         cnt.textContent = `×${piece.count}`;
         bag.appendChild(cnt);
       }
@@ -1123,15 +1180,21 @@
     }
   }
 
+  let lastRenderedScore = 0;
   function renderHeader() {
     const stationNum = getStationNumber();
+    const { lap, stInLap } = getLapInfo(stationNum);
     const stLabel = getStationLabel(stationNum);
     const remainMovesInSt = MOVES_PER_STATION - (state.moves % MOVES_PER_STATION);
 
     els.stationTag.textContent = stLabel;
     els.stationNext.textContent = `あと${remainMovesInSt}`;
+    if (els.stationPill) {
+      els.stationPill.classList.toggle('is-lap-2', lap === 2);
+      els.stationPill.classList.toggle('is-lap-3', lap >= 3);
+    }
     if (!els.trainCar.classList.contains('is-departing')) {
-      els.lineSign.textContent = `停車中 ・ ${stLabel}`;
+      els.lineSign.textContent = `停車中 ・ L${lap} ${stInLap}/${STATIONS_PER_LAP}`;
     }
     const cfg = getUnlockedConfig(stationNum, state.runSeed);
     if (els.signClosedBadge) {
@@ -1144,6 +1207,12 @@
       }
     }
     els.scoreVal.textContent = state.score.toLocaleString();
+    if (state.score > lastRenderedScore) {
+      els.scoreVal.classList.remove('is-bump');
+      void els.scoreVal.offsetWidth;
+      els.scoreVal.classList.add('is-bump');
+    }
+    lastRenderedScore = state.score;
     els.bestVal.textContent = Math.max(save.bestScore, state.score).toLocaleString();
     els.exitedChip.textContent = `降 ${state.exitedCount}`;
     els.lostChip.textContent = `忘 ${state.forgottenCount}`;
@@ -1160,15 +1229,197 @@
   }
 
   // ================= 駅移動＆FX演出 =================
-  async function playStationTransit(stationNum, cfg) {
+  const BURST_COLORS = {
+    red: ['#ef4444', '#fca5a5', '#fde047'],
+    blue: ['#3b82f6', '#93c5fd', '#ffffff'],
+    green: ['#10b981', '#6ee7b7', '#fef08a'],
+    yellow: ['#eab308', '#fef08a', '#ffffff'],
+    gold: ['#fde047', '#f59e0b', '#fb923c', '#ffffff'],
+    mix: ['#f43f5e', '#3b82f6', '#10b981', '#facc15', '#a855f7'],
+  };
+
+  function vibrateShort(ms = 12) {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+      }
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function spawnParticles(col, row, paletteKey = 'gold', count = 8) {
+    const palette = BURST_COLORS[paletteKey] || BURST_COLORS.gold;
+    const cx = (col + 0.5) * cellSize;
+    const cy = (row + 0.5) * cellSize;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.className = 'fx-particle';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const dist = cellSize * (0.45 + Math.random() * 0.72);
+      p.style.left = `${cx}px`;
+      p.style.top = `${cy}px`;
+      p.style.background = palette[i % palette.length];
+      p.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+      p.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+      p.style.setProperty('--rot', `${Math.floor(Math.random() * 360 - 180)}deg`);
+      els.fxLayer.appendChild(p);
+      setTimeout(() => p.remove(), 600);
+    }
+  }
+
+  function spawnLapConfetti() {
+    const palette = BURST_COLORS.mix;
+    for (let i = 0; i < 20; i++) {
+      const p = document.createElement('span');
+      p.className = 'fx-particle is-confetti';
+      p.style.left = `${8 + Math.random() * 84}%`;
+      p.style.top = `${-4 + Math.random() * 14}%`;
+      p.style.background = palette[i % palette.length];
+      p.style.setProperty('--tx', `${(Math.random() - 0.5) * 70}px`);
+      p.style.setProperty('--ty', `${160 + Math.random() * 150}px`);
+      p.style.setProperty('--rot', `${Math.floor(Math.random() * 540 - 270)}deg`);
+      els.trainCar.appendChild(p);
+      setTimeout(() => p.remove(), 1000);
+    }
+  }
+
+  function spawnBubble(col, row, text, tone = 'normal') {
+    const b = document.createElement('div');
+    const toneCls =
+      tone === 'mega'
+        ? ' is-mega'
+        : tone === 'big'
+          ? ' is-big'
+          : tone === 'good'
+            ? ' is-good'
+            : tone === 'warn'
+              ? ' is-warn'
+              : '';
+    b.className = `fx-bubble${toneCls}`;
+    b.textContent = text;
+    b.style.left = `${(col + 0.5) * cellSize}px`;
+    b.style.top = `${(row + 0.35) * cellSize}px`;
+    els.fxLayer.appendChild(b);
+    setTimeout(() => b.remove(), tone === 'mega' ? 1280 : 1150);
+  }
+
+  function bumpCar(kind = 'normal') {
+    const cls =
+      kind === 'heavy'
+        ? 'is-bump-heavy'
+        : kind === 'normal'
+          ? 'is-bump'
+          : kind;
+    els.trainCar.classList.remove(
+      'is-bump', 'is-bump-heavy', 'is-jolt-left', 'is-jolt-right', 'is-jolt-up', 'is-jolt-down'
+    );
+    void els.trainCar.offsetWidth;
+    els.trainCar.classList.add(cls);
+  }
+
+  function playSlideFeedback(events) {
+    let combo = 0;
+    let playedSeat = false;
+    let playedExit = false;
+
+    for (const ev of events) {
+      if (ev.type === 'merge_pax') {
+        const isMega = ev.count >= 8;
+        const isBig = ev.count >= 4;
+        sfx.mergeCombo(combo++, isBig);
+        spawnBubble(ev.col, ev.row, `×${ev.count} +${ev.pts}`, isMega ? 'mega' : isBig ? 'big' : 'good');
+        spawnParticles(ev.col, ev.row, isBig ? 'gold' : 'mix', isMega ? 20 : isBig ? 14 : 7);
+        if (isBig) { bumpCar('heavy'); vibrateShort(isMega ? 20 : 12); }
+      } else if (ev.type === 'pickup') {
+        sfx.mergeCombo(combo++, ev.pts >= 120);
+        spawnBubble(ev.col, ev.row, `+${ev.pts}`, ev.pts >= 120 ? 'big' : 'good');
+        spawnParticles(ev.col, ev.row, 'gold', 6);
+      } else if (ev.type === 'bench_merge_pax') {
+        const c = ev.side === 'left' ? 0 : 4;
+        const isMega = ev.count >= 8;
+        const isBig = ev.count >= 4;
+        sfx.mergeCombo(combo++, isBig);
+        spawnBubble(c, ev.row, `×${ev.count} +${ev.pts}`, isMega ? 'mega' : isBig ? 'big' : 'good');
+        spawnParticles(c, ev.row, isBig ? 'gold' : 'mix', isMega ? 20 : isBig ? 14 : 8);
+        const seatEl = els.benchLayer.querySelector(`.bench-pax.is-${ev.side}[data-row="${ev.row}"]`);
+        if (seatEl) {
+          seatEl.classList.remove('is-pop');
+          void seatEl.offsetWidth;
+          seatEl.classList.add('is-pop');
+        }
+        if (isBig) { bumpCar('heavy'); vibrateShort(isMega ? 20 : 12); }
+      } else if (ev.type === 'bench_pickup') {
+        const c = ev.side === 'left' ? 0 : 4;
+        sfx.mergeCombo(combo++, false);
+        spawnBubble(c, ev.row, `+${ev.pts}`, 'good');
+        spawnParticles(c, ev.row, 'gold', 6);
+      } else if (ev.type === 'merge_bag') {
+        sfx.mergeCombo(combo++, (ev.count || 2) >= 4);
+        spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, (ev.count || 2) >= 4 ? 'big' : 'good');
+        spawnParticles(ev.col, ev.row, 'gold', 7);
+      } else if (ev.type === 'merge_black') {
+        sfx.mergeCombo(combo++, false);
+        spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'normal');
+        spawnParticles(ev.col, ev.row, 'mix', 6);
+      } else if (ev.type === 'clear_black') {
+        sfx.benchClear4();
+        bumpCar('heavy');
+        vibrateShort(18);
+        spawnBubble(ev.col, ev.row, '+200', 'big');
+        spawnParticles(ev.col, ev.row, 'gold', 16);
+      } else if (ev.type === 'seat') {
+        if (!playedSeat) { sfx.seat(); playedSeat = true; }
+        const c = ev.side === 'left' ? 0 : 4;
+        spawnBubble(c, ev.row, `+${ev.pts || 30}`, 'good');
+        spawnParticles(c, ev.row, 'blue', 5);
+      } else if (ev.type === 'exit') {
+        if (!playedExit) { sfx.exitDoor(); playedExit = true; }
+        const gate = document.querySelector(
+          `[data-door-key="${ev.door.col},${ev.door.edge === 'top' ? 0 : ROWS - 1},${ev.door.edge}"]`
+        );
+        if (gate) {
+          gate.classList.add('is-open');
+          setTimeout(() => gate.classList.remove('is-open'), 320);
+        }
+        const tone = ev.pts >= 400 ? 'mega' : ev.pts >= 200 ? 'big' : 'good';
+        spawnBubble(ev.col, ev.row, `+${ev.pts}`, tone);
+        spawnParticles(ev.col, ev.row, ev.door.color || 'gold', ev.pts >= 200 ? 14 : 8);
+        if (ev.pts >= 200) { bumpCar('heavy'); vibrateShort(12); }
+      } else if (ev.type === 'refuse_seat') {
+        spawnBubble(ev.col, ev.row, '×', 'warn');
+      } else if (ev.type === 'full_bag') {
+        spawnBubble(ev.col, ev.row, '満杯', 'warn');
+      }
+    }
+  }
+
+  async function playStationTransit(stationNum, cfg, jolts = []) {
     if (!els.stationTransit) return;
+    const { lap, stInLap } = getLapInfo(stationNum);
+    const isNewLap = stInLap === 1 && lap >= 2;
     const stLabel = getStationLabel(stationNum);
     let subText = '';
-    if (stationNum === 3) subText = '緑・色荷物';
-    else if (stationNum === 5) subText = '黄・黒荷物';
-    else if (cfg.closedColor) subText = `${COLOR_LABELS[cfg.closedColor]} 出口なし`;
+    if (isNewLap) {
+      subText = lap === 2 ? '出口シャッフル' : lap === 3 ? '出口欠け・急カーブ' : 'スピードUP';
+    } else if (jolts.length > 0) {
+      subText = jolts.length === 1 ? jolts[0].label : `${jolts[0].label} / ${jolts[1].label}`;
+    } else if (stationNum === 3) {
+      subText = '緑・色荷物';
+    } else if (stationNum === 5) {
+      subText = '黄・黒荷物';
+    } else if (cfg.closedColor) {
+      subText = `${COLOR_LABELS[cfg.closedColor]} 出口なし`;
+    }
 
-    els.transitName.textContent = stLabel;
+    if (els.transitCard) {
+      els.transitCard.classList.toggle('is-lap', isNewLap);
+      els.transitCard.classList.toggle('is-jolt', !isNewLap && jolts.length > 0);
+    }
+    if (els.transitEyebrow) {
+      els.transitEyebrow.textContent = isNewLap ? 'NEW LAP' : jolts.length > 0 ? 'CAUTION' : 'NEXT STATION';
+    }
+    els.transitName.textContent = isNewLap ? `LAP ${lap}` : stLabel;
     if (subText) {
       els.transitSub.textContent = subText;
       els.transitSub.hidden = false;
@@ -1176,39 +1427,63 @@
       els.transitSub.hidden = true;
     }
 
-    els.lineSign.textContent = `走行中 → ${stLabel}`;
+    els.lineSign.textContent = `走行中 → L${lap} ${stInLap}/${STATIONS_PER_LAP}`;
     if (els.signClosedBadge) els.signClosedBadge.hidden = true;
     els.trainCar.classList.add('is-departing');
     els.stationTransit.hidden = false;
     void els.stationTransit.offsetWidth;
-    sfx.stationBell();
 
-    await delay(380);
+    if (isNewLap) {
+      sfx.lapUp();
+      spawnLapConfetti();
+      vibrateShort(22);
+    } else if (jolts.length > 0) {
+      sfx.jolt();
+      vibrateShort(16);
+    } else {
+      sfx.stationBell();
+    }
+
+    await delay(400);
     renderHeader();
     renderDoorsAndFloor();
     renderBench();
     syncPiecesDom();
 
-    await delay(380);
+    await delay(400);
     els.stationTransit.hidden = true;
     els.trainCar.classList.remove('is-departing');
     renderHeader();
   }
 
-  function spawnBubble(col, row, text, tone = 'normal') {
-    const b = document.createElement('div');
-    b.className = `fx-bubble${tone === 'good' ? ' is-good' : tone === 'warn' ? ' is-warn' : ''}`;
-    b.textContent = text;
-    b.style.left = `${(col + 0.5) * cellSize}px`;
-    b.style.top = `${(row + 0.35) * cellSize}px`;
-    els.fxLayer.appendChild(b);
-    setTimeout(() => b.remove(), 1150);
-  }
-
-  function bumpCar() {
-    els.trainCar.classList.remove('is-bump');
-    void els.trainCar.offsetWidth;
-    els.trainCar.classList.add('is-bump');
+  async function applyTransitJolts(jolts) {
+    if (!jolts || jolts.length === 0) return;
+    const altDirs = [
+      { dx: -1, dy: 0, cls: 'is-jolt-left' },
+      { dx: 1, dy: 0, cls: 'is-jolt-right' },
+      { dx: 0, dy: -1, cls: 'is-jolt-up' },
+      { dx: 0, dy: 1, cls: 'is-jolt-down' },
+    ];
+    for (const j of jolts) {
+      let res = simulateGlobalSlide(state, j.dx, j.dy);
+      let usedCls = j.cls;
+      if (!res.movedAny) {
+        const alt = altDirs.find((d) => simulateGlobalSlide(state, d.dx, d.dy).movedAny);
+        if (!alt) break;
+        res = simulateGlobalSlide(state, alt.dx, alt.dy);
+        usedCls = alt.cls;
+      }
+      state = res.nextState; // ターン消費・TTL減少・新規湧きなし
+      sfx.jolt();
+      bumpCar(usedCls);
+      vibrateShort(16);
+      renderHeader();
+      renderBench();
+      syncPiecesDom();
+      playSlideFeedback(res.events);
+      await delay(260);
+      await checkAndAnimateBenchClears();
+    }
   }
 
   // ================= 4人揃い降車＆黒荷物掃除 =================
@@ -1231,10 +1506,12 @@
           totalBags * 100;
 
         const midRow = (indices[0] + indices[indices.length - 1]) / 2;
+        const clearColor = benchArr[indices[0]]?.color || 'gold';
         indices.forEach((r) => {
           benchArr[r] = null;
         });
-        spawnBubble(col, midRow, `+${clearPts}`, 'good');
+        spawnBubble(col, midRow, `+${clearPts}`, clearPts >= 600 ? 'mega' : 'big');
+        indices.forEach((r) => spawnParticles(col, r, clearColor, 6));
 
         state.score += clearPts;
         state.exitedCount += peopleCount;
@@ -1247,11 +1524,13 @@
           state.pieces = state.pieces.filter((p) => p.id !== targetK.id);
           state.score += 100;
           state.clearedBags = (state.clearedBags || 0) + (targetK.count || 1);
-          spawnBubble(targetK.pos[0], targetK.pos[1], '+100', 'good');
+          spawnBubble(targetK.pos[0], targetK.pos[1], '+100', 'big');
+          spawnParticles(targetK.pos[0], targetK.pos[1], 'gold', 12);
         }
 
         sfx.benchClear4();
-        bumpCar();
+        bumpCar('heavy');
+        vibrateShort(22);
         renderDoorsAndFloor();
         renderBench();
         syncPiecesDom();
@@ -1357,9 +1636,11 @@
       }
     }
 
-    // 3. 駅到着演出（発車→停車）
+    // 3. 駅到着演出（発車→停車＋LAP 3以降の急カーブ／急加減速）
     if (stationNum > prevStation) {
-      await playStationTransit(stationNum, stationCfg);
+      const jolts = planStationJolts(stationNum, state.runSeed);
+      await playStationTransit(stationNum, stationCfg, jolts);
+      await applyTransitJolts(jolts);
     } else {
       renderHeader();
       renderDoorsAndFloor();
@@ -1409,52 +1690,7 @@
     renderHeader();
     renderBench();
     syncPiecesDom();
-
-    let playedMerge = false;
-    let playedSeat = false;
-    let playedExit = false;
-
-    for (const ev of events) {
-      if (ev.type === 'merge_pax') {
-        if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `×${ev.count} +${ev.pts}`, 'good');
-      } else if (ev.type === 'pickup') {
-        if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `+${ev.pts}`, 'good');
-      } else if (ev.type === 'bench_merge_pax') {
-        if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `×${ev.count} +${ev.pts}`, 'good');
-      } else if (ev.type === 'bench_pickup') {
-        if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `+${ev.pts}`, 'good');
-      } else if (ev.type === 'merge_bag') {
-        if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'good');
-      } else if (ev.type === 'merge_black') {
-        if (!playedMerge) { sfx.merge(); playedMerge = true; }
-        spawnBubble(ev.col, ev.row, `×${ev.count || 2}`, 'normal');
-      } else if (ev.type === 'clear_black') {
-        sfx.benchClear4();
-        spawnBubble(ev.col, ev.row, '+200', 'good');
-      } else if (ev.type === 'seat') {
-        if (!playedSeat) { sfx.seat(); playedSeat = true; }
-        spawnBubble(ev.side === 'left' ? 0 : 4, ev.row, `+${ev.pts || 30}`, 'good');
-      } else if (ev.type === 'exit') {
-        if (!playedExit) { sfx.exitDoor(); playedExit = true; }
-        const gate = document.querySelector(
-          `[data-door-key="${ev.door.col},${ev.door.edge === 'top' ? 0 : ROWS - 1},${ev.door.edge}"]`
-        );
-        if (gate) {
-          gate.classList.add('is-open');
-          setTimeout(() => gate.classList.remove('is-open'), 320);
-        }
-        spawnBubble(ev.col, ev.row, `+${ev.pts}`, 'good');
-      } else if (ev.type === 'refuse_seat') {
-        spawnBubble(ev.col, ev.row, '×', 'warn');
-      } else if (ev.type === 'full_bag') {
-        spawnBubble(ev.col, ev.row, '満杯', 'warn');
-      }
-    }
+    playSlideFeedback(events);
 
     await delay(175);
     await checkAndAnimateBenchClears();
@@ -1630,7 +1866,7 @@
     }
 
     const stationNum = getStationNumber();
-    const stLabel = getStationLabel(stationNum);
+    const { lap } = getLapInfo(stationNum);
     const clearedBags = state.clearedBags || 0;
 
     els.modalBadge.textContent = isNewRecord ? 'NEW RECORD' : 'TRAIN FULL';
@@ -1638,7 +1874,8 @@
     els.modalTitle.textContent = '満員停車';
 
     els.resultScoreBig.textContent = `${state.score.toLocaleString()} pts`;
-    els.resStationVal.textContent = stLabel;
+    els.resStationVal.textContent = `ST.${stationNum}`;
+    els.resStationSub.textContent = `LAP ${lap}`;
     els.resExitedVal.textContent = `${state.exitedCount}`;
     els.resBagsVal.textContent = `${clearedBags}`;
     els.resLostVal.textContent = `${state.forgottenCount}`;
@@ -1669,6 +1906,7 @@
       shareToX({
         score: state.score,
         stationNum,
+        lap,
         exitedCount: state.exitedCount,
         clearedBags,
       });
@@ -1678,10 +1916,10 @@
     els.resultModal.hidden = false;
   }
 
-  function shareToX({ score, stationNum, exitedCount, clearedBags }) {
+  function shareToX({ score, stationNum, lap, exitedCount, clearedBags }) {
     const gameUrl = `${window.location.origin}${window.location.pathname}`;
     const text =
-      `電車2048エンドレス ${score.toLocaleString()}点（ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
+      `電車2048エンドレス ${score.toLocaleString()}点（LAP ${lap} / ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
       `#電車2048 #ブラウザゲーム\n`;
     const shareUrl =
       `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;

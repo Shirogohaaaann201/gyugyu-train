@@ -25,7 +25,7 @@
     <header class="game-header">
       <div class="header-top">
         <div class="station-pill" id="station-pill">
-          <span class="station-tag" id="station-tag">ST.1</span>
+          <span class="station-tag" id="station-tag">L1 · 1/5</span>
           <span class="station-next" id="station-next">あと8</span>
         </div>
 
@@ -79,7 +79,7 @@
         <div class="car-end car-end-top">
           <div class="destination-sign">
             <span class="sign-dot"></span>
-            <span class="sign-text" id="train-line-sign">停車中 ・ ST.1</span>
+            <span class="sign-text" id="train-line-sign">停車中 ・ L1 1/5</span>
             <span class="sign-closed-badge" id="sign-closed-badge" hidden>
               <span class="sign-closed-dot" id="sign-closed-dot"></span>
               <span id="sign-closed-text">黄 ×</span>
@@ -123,9 +123,9 @@
         <!-- 駅移動トランジション -->
         <div class="station-transit" id="station-transit" hidden aria-hidden="true">
           <div class="transit-lines"></div>
-          <div class="transit-card">
-            <div class="transit-eyebrow">NEXT STATION</div>
-            <div class="transit-name" id="transit-name">ST.2</div>
+          <div class="transit-card" id="transit-card">
+            <div class="transit-eyebrow" id="transit-eyebrow">NEXT STATION</div>
+            <div class="transit-name" id="transit-name">L1 · 2/5</div>
             <div class="transit-sub" id="transit-sub" hidden></div>
           </div>
         </div>
@@ -152,6 +152,7 @@
         <div class="result-stat">
           <span class="result-stat-label">到達駅</span>
           <span class="result-stat-val" id="res-station-val">ST.1</span>
+          <span class="result-stat-sub" id="res-station-sub">LAP 1</span>
         </div>
         <div class="result-stat">
           <span class="result-stat-label">降客数</span>
@@ -184,7 +185,7 @@
         <li><b>ベンチ降車</b>：同色が4席並ぶと一斉降車（黒荷物1個消去）</li>
         <li><b>離席</b>：座席タップ／通路方向スワイプ。前が同色荷物なら回収、同色・同数客なら合体</li>
         <li><b>荷物</b>：上限は人数×2個。4手放置で黒化。黒荷物は×4合体か4席降車で消去</li>
-        <li><b>駅移動</b>：8手ごとに発車。ST.6から出口が入れ替わり、ST.8から隔駅で1色出口なし</li>
+        <li><b>周回</b>：5駅で1周（8手ごとに発車）。LAP 2で出口シャッフル、LAP 3から出口欠け＆急カーブ／急加減速が発生</li>
       </ul>
     </div>
   </div>
