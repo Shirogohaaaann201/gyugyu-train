@@ -147,6 +147,9 @@
     transitEyebrow: document.getElementById('transit-eyebrow'),
     transitName: document.getElementById('transit-name'),
     transitSub: document.getElementById('transit-sub'),
+    joltFlash: document.getElementById('jolt-flash'),
+    joltFlashArrow: document.getElementById('jolt-flash-arrow'),
+    joltFlashLabel: document.getElementById('jolt-flash-label'),
   };
 
   // ================= サウンドエンジン =================
@@ -200,9 +203,14 @@
       if (big) this.tone(f * 1.5, f * 1.5, 0.18, 'triangle', 0.07, 0.035);
     }
 
+    joltWarn() {
+      this.tone(330, 290, 0.08, 'sawtooth', 0.055, 0);
+      this.tone(280, 220, 0.09, 'sawtooth', 0.055, 0.08);
+    }
+
     jolt() {
-      this.tone(180, 95, 0.14, 'sawtooth', 0.075, 0);
-      this.tone(120, 70, 0.16, 'triangle', 0.085, 0.06);
+      this.tone(190, 72, 0.2, 'sawtooth', 0.095, 0);
+      this.tone(125, 58, 0.22, 'triangle', 0.11, 0.05);
     }
 
     lapUp() {
@@ -370,10 +378,10 @@
     const rng = seededRand(runSeed * 4211 + stationNum * 8191 + 17);
     if (rng() >= 0.55) return [];
     const dirs = [
-      { dx: -1, dy: 0, label: '急カーブ ←', cls: 'is-jolt-left' },
-      { dx: 1, dy: 0, label: '急カーブ →', cls: 'is-jolt-right' },
-      { dx: 0, dy: -1, label: '急ブレーキ ↑', cls: 'is-jolt-up' },
-      { dx: 0, dy: 1, label: '急加速 ↓', cls: 'is-jolt-down' },
+      { dx: -1, dy: 0, label: '急カーブ ←', arrow: '←', banner: '急カーブ！', cls: 'is-jolt-left' },
+      { dx: 1, dy: 0, label: '急カーブ →', arrow: '→', banner: '急カーブ！', cls: 'is-jolt-right' },
+      { dx: 0, dy: -1, label: '急ブレーキ ↑', arrow: '↑', banner: '急ブレーキ！', cls: 'is-jolt-up' },
+      { dx: 0, dy: 1, label: '急加速 ↓', arrow: '↓', banner: '急加速！', cls: 'is-jolt-down' },
     ];
     const count = lap >= 4 && rng() < 0.4 ? 2 : 1;
     const picks = [];
@@ -1319,7 +1327,7 @@
           ? 'is-bump'
           : kind;
     els.trainCar.classList.remove(
-      'is-bump', 'is-bump-heavy', 'is-jolt-left', 'is-jolt-right', 'is-jolt-up', 'is-jolt-down'
+      'is-bump', 'is-bump-heavy', 'is-jolt-warn', 'is-jolt-left', 'is-jolt-right', 'is-jolt-up', 'is-jolt-down'
     );
     void els.trainCar.offsetWidth;
     els.trainCar.classList.add(cls);
@@ -1468,31 +1476,49 @@
   async function applyTransitJolts(jolts, token = runToken) {
     if (!jolts || jolts.length === 0 || token !== runToken) return;
     const altDirs = [
-      { dx: -1, dy: 0, cls: 'is-jolt-left' },
-      { dx: 1, dy: 0, cls: 'is-jolt-right' },
-      { dx: 0, dy: -1, cls: 'is-jolt-up' },
-      { dx: 0, dy: 1, cls: 'is-jolt-down' },
+      { dx: -1, dy: 0, arrow: '←', banner: '急カーブ！', cls: 'is-jolt-left' },
+      { dx: 1, dy: 0, arrow: '→', banner: '急カーブ！', cls: 'is-jolt-right' },
+      { dx: 0, dy: -1, arrow: '↑', banner: '急ブレーキ！', cls: 'is-jolt-up' },
+      { dx: 0, dy: 1, arrow: '↓', banner: '急加速！', cls: 'is-jolt-down' },
     ];
     for (const j of jolts) {
       if (token !== runToken) return;
       let res = simulateGlobalSlide(state, j.dx, j.dy);
-      let usedCls = j.cls;
+      let used = j;
       if (!res.movedAny) {
         const alt = altDirs.find((d) => simulateGlobalSlide(state, d.dx, d.dy).movedAny);
         if (!alt) break;
         res = simulateGlobalSlide(state, alt.dx, alt.dy);
-        usedCls = alt.cls;
+        used = alt;
       }
+
+      // 発火直前の警告パルス＆予備SE
+      sfx.joltWarn();
+      els.trainCar.classList.remove('is-jolt-warn');
+      void els.trainCar.offsetWidth;
+      els.trainCar.classList.add('is-jolt-warn');
+      await delay(180);
+      if (token !== runToken) return;
+      els.trainCar.classList.remove('is-jolt-warn');
+
       state = res.nextState; // ターン消費・TTL減少・新規湧きなし
       sfx.jolt();
-      bumpCar(usedCls);
-      vibrateShort(16);
+      bumpCar(used.cls);
+      vibrateShort(30);
+      if (els.joltFlash) {
+        els.joltFlashArrow.textContent = used.arrow || '!';
+        els.joltFlashLabel.textContent = used.banner || used.label || 'CAUTION!';
+        els.joltFlash.hidden = true;
+        void els.joltFlash.offsetWidth;
+        els.joltFlash.hidden = false;
+      }
       renderHeader();
       renderBench();
       syncPiecesDom();
       playSlideFeedback(res.events);
-      await delay(260);
+      await delay(400);
       if (token !== runToken) return;
+      if (els.joltFlash) els.joltFlash.hidden = true;
       await checkAndAnimateBenchClears(token);
       if (token !== runToken) return;
     }
@@ -1511,45 +1537,65 @@
       const indices = findFourInRow(benchArr);
       if (indices.length >= 4) {
         clearedAny = true;
+        const len = indices.length;
         const peopleCount = indices.reduce((sum, r) => sum + (benchArr[r]?.count || 1), 0);
         const totalBags = indices.reduce((sum, r) => sum + (benchArr[r]?.bags || 0), 0);
+        const basePts = len >= 6 ? 1400 : len === 5 ? 800 : 400;
+        const blackClearMax = len >= 6 ? Infinity : len === 5 ? 2 : 1;
         const clearPts =
-          400 +
-          (indices.length - 4) * 100 +
-          Math.max(0, peopleCount - indices.length) * 80 +
+          basePts +
+          Math.max(0, peopleCount - len) * 80 +
           totalBags * 100;
 
-        const midRow = (indices[0] + indices[indices.length - 1]) / 2;
+        const midRow = (indices[0] + indices[len - 1]) / 2;
         const clearColor = benchArr[indices[0]]?.color || 'gold';
         indices.forEach((r) => {
           benchArr[r] = null;
         });
-        spawnBubble(col, midRow, `+${clearPts}`, clearPts >= 600 ? 'mega' : 'big');
-        indices.forEach((r) => spawnParticles(col, r, clearColor, 6));
+        const bubbleText =
+          len >= 6
+            ? `6連 FULL! +${clearPts}`
+            : len === 5
+              ? `5連! +${clearPts}`
+              : `+${clearPts}`;
+        const bubbleTone = len >= 5 || clearPts >= 600 ? 'mega' : 'big';
+        const sparkCount = len >= 6 ? 12 : len === 5 ? 10 : 6;
+        spawnBubble(col, midRow, bubbleText, bubbleTone);
+        indices.forEach((r) => spawnParticles(col, r, clearColor, sparkCount));
+        if (len >= 5) {
+          spawnParticles(col, midRow, 'gold', len >= 6 ? 20 : 12);
+        }
+        if (len >= 6) {
+          spawnLapConfetti();
+        }
 
         state.score += clearPts;
         state.exitedCount += peopleCount;
 
-        // 黒荷物があれば1個お掃除ボーナス！
+        // 黒荷物のお掃除ボーナス（4連:1個 / 5連:2個 / 6連:全消し、大きい順に優先）
         const blackBags = state.pieces.filter((p) => p.kind === 'K');
         if (blackBags.length > 0) {
           blackBags.sort((a, b) => (b.count || 1) - (a.count || 1));
-          const targetK = blackBags[0];
-          state.pieces = state.pieces.filter((p) => p.id !== targetK.id);
-          state.score += 100;
-          state.clearedBags = (state.clearedBags || 0) + (targetK.count || 1);
-          spawnBubble(targetK.pos[0], targetK.pos[1], '+100', 'big');
-          spawnParticles(targetK.pos[0], targetK.pos[1], 'gold', 12);
+          const targets = blackBags.slice(0, blackClearMax);
+          const targetIds = new Set(targets.map((t) => t.id));
+          state.pieces = state.pieces.filter((p) => !targetIds.has(p.id));
+          for (const targetK of targets) {
+            state.score += 100;
+            state.clearedBags = (state.clearedBags || 0) + (targetK.count || 1);
+            spawnBubble(targetK.pos[0], targetK.pos[1], '+100', 'big');
+            spawnParticles(targetK.pos[0], targetK.pos[1], 'gold', 12);
+          }
         }
 
         sfx.benchClear4();
+        if (len >= 5) sfx.lapUp();
         bumpCar('heavy');
-        vibrateShort(22);
+        vibrateShort(len >= 6 ? 35 : len === 5 ? 28 : 22);
         renderDoorsAndFloor();
         renderBench();
         syncPiecesDom();
         renderHeader();
-        await delay(250);
+        await delay(len >= 5 ? 320 : 250);
         if (token !== runToken) return false;
       }
     }
@@ -2004,6 +2050,33 @@
           `<div class="hv-lap-row"><span class="hv-chip l3">LAP 3+</span><span>出口欠け・急カーブ</span></div>` +
           `</div></div>`,
       },
+      {
+        title: '得点① 客のアクション',
+        desc: '5連は黒荷物2個、6連は黒荷物全消し！\n合体客は増分+80/人、荷物+100/個。',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-score-table">` +
+          `<div class="hv-score-row is-head"><span class="hv-score-act">アクション</span><span class="hv-score-pts">得点</span></div>` +
+          `<div class="hv-score-row"><span class="hv-score-act">EXIT降車</span><span class="hv-score-pts">100×人×(1+荷)</span></div>` +
+          `<div class="hv-score-row"><span class="hv-score-act">客合体（通路/席/離席）</span><span class="hv-score-pts">50×合体後数</span></div>` +
+          `<div class="hv-score-row"><span class="hv-score-act">着席</span><span class="hv-score-pts">30×人数</span></div>` +
+          `<div class="hv-score-row"><span class="hv-score-act">ベンチ降車（4/5/6連）</span><span class="hv-score-pts is-gold">400/800/1400</span></div>` +
+          `</div></div>`,
+      },
+      {
+        title: '得点② 荷物のアクション',
+        desc: '黒荷物の掃除は4席降車時におまけ。\n一番大きい黒荷物を優先消去！',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-score-table">` +
+          `<div class="hv-score-row is-head"><span class="hv-score-act">アクション</span><span class="hv-score-pts">得点</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">色荷物回収（通路/席/離席）</span><span class="hv-score-pts is-bag">60×数</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">色荷物合体</span><span class="hv-score-pts is-bag">40×合体後数</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">黒荷物合体（1+1→×2）</span><span class="hv-score-pts">40</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">黒荷物消去（2+2→×4）</span><span class="hv-score-pts is-gold">200</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">黒荷物掃除（4席降車）</span><span class="hv-score-pts is-gold">100</span></div>` +
+          `</div></div>`,
+      },
     ];
   }
 
@@ -2257,10 +2330,12 @@
     activePointer = null;
     els.fxLayer.innerHTML = '';
     if (els.stationTransit) els.stationTransit.hidden = true;
+    if (els.joltFlash) els.joltFlash.hidden = true;
     els.trainCar.classList.remove(
       'is-departing',
       'is-bump',
       'is-bump-heavy',
+      'is-jolt-warn',
       'is-jolt-left',
       'is-jolt-right',
       'is-jolt-up',

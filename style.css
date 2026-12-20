@@ -330,10 +330,16 @@ body {
 .train-car.is-bump { animation: carBump 0.18s ease; }
 .train-car.is-bump-heavy { animation: carBumpHeavy 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 .train-car.is-departing { animation: departShake 0.14s linear infinite; }
-.train-car.is-jolt-left { animation: joltLeft 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-.train-car.is-jolt-right { animation: joltRight 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-.train-car.is-jolt-up { animation: joltUp 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-.train-car.is-jolt-down { animation: joltDown 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.train-car.is-jolt-warn { animation: joltWarnPulse 0.18s ease-in-out; }
+.train-car.is-jolt-left { animation: joltLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.train-car.is-jolt-right { animation: joltRight 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.train-car.is-jolt-up { animation: joltUp 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.train-car.is-jolt-down { animation: joltDown 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes joltWarnPulse {
+  0%, 100% { box-shadow: 0 12px 26px rgba(15, 23, 42, 0.24), inset 0 0 0 2px rgba(255, 255, 255, 0.7); }
+  50% { box-shadow: 0 12px 30px rgba(225, 29, 72, 0.48), inset 0 0 0 4px rgba(244, 63, 94, 0.92); }
+}
 
 @keyframes carBumpHeavy {
   0%, 100% { transform: translate(0, 0) scale(1); }
@@ -344,26 +350,79 @@ body {
 
 @keyframes joltLeft {
   0%, 100% { transform: translateX(0) rotate(0deg); }
-  30% { transform: translateX(-8px) rotate(-1.2deg); }
-  70% { transform: translateX(3px) rotate(0.4deg); }
+  22% { transform: translateX(-15px) rotate(-2.6deg); }
+  48% { transform: translateX(7px) rotate(1.2deg); }
+  72% { transform: translateX(-3px) rotate(-0.5deg); }
 }
 
 @keyframes joltRight {
   0%, 100% { transform: translateX(0) rotate(0deg); }
-  30% { transform: translateX(8px) rotate(1.2deg); }
-  70% { transform: translateX(-3px) rotate(-0.4deg); }
+  22% { transform: translateX(15px) rotate(2.6deg); }
+  48% { transform: translateX(-7px) rotate(-1.2deg); }
+  72% { transform: translateX(3px) rotate(0.5deg); }
 }
 
 @keyframes joltUp {
   0%, 100% { transform: translateY(0) scaleY(1); }
-  30% { transform: translateY(-7px) scaleY(0.985); }
-  70% { transform: translateY(3px) scaleY(1.01); }
+  22% { transform: translateY(-12px) scaleY(0.96); }
+  48% { transform: translateY(6px) scaleY(1.02); }
+  72% { transform: translateY(-2px) scaleY(0.995); }
 }
 
 @keyframes joltDown {
   0%, 100% { transform: translateY(0) scaleY(1); }
-  30% { transform: translateY(7px) scaleY(0.985); }
-  70% { transform: translateY(-3px) scaleY(1.01); }
+  22% { transform: translateY(12px) scaleY(0.96); }
+  48% { transform: translateY(-6px) scaleY(1.02); }
+  72% { transform: translateY(2px) scaleY(0.995); }
+}
+
+/* 急カーブ／急加減速 フラッシュ＆方向矢印 */
+.jolt-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: radial-gradient(circle at center, rgba(244, 63, 94, 0.14) 0%, rgba(225, 29, 72, 0.34) 100%);
+  box-shadow: inset 0 0 0 4px rgba(244, 63, 94, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 45;
+  animation: joltFlashAnim 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.jolt-flash[hidden] { display: none; }
+
+.jolt-flash-arrow {
+  font-size: 72px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 4px 0 #be123c,
+    0 0 22px rgba(244, 63, 94, 0.95),
+    0 0 40px rgba(244, 63, 94, 0.7);
+}
+
+.jolt-flash-label {
+  background: #be123c;
+  color: #ffffff;
+  border: 2px solid #fecdd3;
+  border-radius: 999px;
+  padding: 3px 14px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.45);
+}
+
+@keyframes joltFlashAnim {
+  0% { opacity: 0; transform: scale(1.14); }
+  18% { opacity: 1; transform: scale(1); }
+  75% { opacity: 0.95; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); }
 }
 
 @keyframes departShake {
@@ -1993,6 +2052,73 @@ body {
   font-weight: 800;
   color: var(--text-main);
   white-space: nowrap;
+}
+
+/* 得点一覧テーブル */
+.hv-score-table {
+  width: 100%;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.hv-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5.5px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-main);
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.hv-score-row:last-child {
+  border-bottom: none;
+}
+
+.hv-score-row.is-head {
+  background: #f1f5f9;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 3.5px 10px;
+  letter-spacing: 0.03em;
+}
+
+.hv-score-row.is-compact {
+  padding: 3.8px 9px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.hv-score-act {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.hv-score-pts {
+  flex: 0 0 auto;
+  color: #1d4ed8;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.hv-score-pts.is-bag {
+  color: #0f766e;
+}
+
+.hv-score-pts.is-gold {
+  color: #b45309;
 }
 
 @media (max-height: 670px) {
