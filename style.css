@@ -1026,24 +1026,10 @@ body {
   color: #b45309;
 }
 
-.modal-title { margin: 0 0 6px; font-size: 21px; font-weight: 900; }
-
-.modal-stars {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  font-size: 30px;
-  margin-bottom: 6px;
-}
-
-.modal-stars .star { color: #cbd5e1; }
-.modal-stars .star.earned {
-  color: #f59e0b;
-  text-shadow: 0 2px 8px rgba(245, 158, 11, 0.45);
-}
+.modal-title { margin: 0 0 8px; font-size: 21px; font-weight: 900; }
 
 .result-score-big {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 900;
   color: #1d4ed8;
   margin-bottom: 12px;

@@ -13,13 +13,6 @@
     return (count || 1) * BAGS_PER_PERSON_LIMIT;
   }
 
-  const STATION_NAMES = [
-    '渋谷', '恵比寿', '目黒', '五反田', '大崎', '品川', '田町', '浜松町',
-    '新橋', '有楽町', '東京', '神田', '秋葉原', '御徒町', '上野', '鶯谷',
-    '日暮里', '西日暮里', '田端', '駒込', '巣鴨', '大塚', '池袋', '目白',
-    '高田馬場', '新大久保', '新宿', '代々木', '原宿',
-  ];
-
   const COLOR_LABELS = {
     red: '赤',
     blue: '青',
@@ -130,10 +123,8 @@
     resultModal: document.getElementById('result-modal'),
     modalBadge: document.getElementById('modal-badge'),
     modalTitle: document.getElementById('modal-title'),
-    modalStars: document.getElementById('modal-stars'),
     resultScoreBig: document.getElementById('result-score-big'),
     resStationVal: document.getElementById('res-station-val'),
-    resStationSub: document.getElementById('res-station-sub'),
     resExitedVal: document.getElementById('res-exited-val'),
     resBagsVal: document.getElementById('res-bags-val'),
     resLostVal: document.getElementById('res-lost-val'),
@@ -303,8 +294,8 @@
     return Math.floor(moves / MOVES_PER_STATION) + 1;
   }
 
-  function getStationName(stationNum) {
-    return STATION_NAMES[(stationNum - 1) % STATION_NAMES.length];
+  function getStationLabel(stationNum) {
+    return `ST.${stationNum}`;
   }
 
   function seededRand(seed) {
@@ -1134,13 +1125,13 @@
 
   function renderHeader() {
     const stationNum = getStationNumber();
-    const stationName = getStationName(stationNum);
+    const stLabel = getStationLabel(stationNum);
     const remainMovesInSt = MOVES_PER_STATION - (state.moves % MOVES_PER_STATION);
 
-    els.stationTag.textContent = `ST.${stationNum} ${stationName}`;
+    els.stationTag.textContent = stLabel;
     els.stationNext.textContent = `あと${remainMovesInSt}`;
     if (!els.trainCar.classList.contains('is-departing')) {
-      els.lineSign.textContent = `停車中 ・ ${stationName}`;
+      els.lineSign.textContent = `停車中 ・ ${stLabel}`;
     }
     const cfg = getUnlockedConfig(stationNum, state.runSeed);
     if (els.signClosedBadge) {
@@ -1171,13 +1162,13 @@
   // ================= 駅移動＆FX演出 =================
   async function playStationTransit(stationNum, cfg) {
     if (!els.stationTransit) return;
-    const stName = getStationName(stationNum);
+    const stLabel = getStationLabel(stationNum);
     let subText = '';
     if (stationNum === 3) subText = '緑・色荷物';
     else if (stationNum === 5) subText = '黄・黒荷物';
     else if (cfg.closedColor) subText = `${COLOR_LABELS[cfg.closedColor]} 出口なし`;
 
-    els.transitName.textContent = stName;
+    els.transitName.textContent = stLabel;
     if (subText) {
       els.transitSub.textContent = subText;
       els.transitSub.hidden = false;
@@ -1185,7 +1176,7 @@
       els.transitSub.hidden = true;
     }
 
-    els.lineSign.textContent = `走行中 → ${stName}`;
+    els.lineSign.textContent = `走行中 → ${stLabel}`;
     if (els.signClosedBadge) els.signClosedBadge.hidden = true;
     els.trainCar.classList.add('is-departing');
     els.stationTransit.hidden = false;
@@ -1639,23 +1630,15 @@
     }
 
     const stationNum = getStationNumber();
-    const stationName = getStationName(stationNum);
+    const stLabel = getStationLabel(stationNum);
     const clearedBags = state.clearedBags || 0;
-    let stars = 1;
-    if (state.score >= 10000) stars = 3;
-    else if (state.score >= 5000) stars = 2;
 
     els.modalBadge.textContent = isNewRecord ? 'NEW RECORD' : 'TRAIN FULL';
     els.modalBadge.classList.toggle('is-record', isNewRecord);
     els.modalTitle.textContent = '満員停車';
 
-    Array.from(els.modalStars.children).forEach((el, idx) => {
-      el.classList.toggle('earned', idx < stars);
-    });
-
     els.resultScoreBig.textContent = `${state.score.toLocaleString()} pts`;
-    els.resStationVal.textContent = `ST.${stationNum}`;
-    els.resStationSub.textContent = stationName;
+    els.resStationVal.textContent = stLabel;
     els.resExitedVal.textContent = `${state.exitedCount}`;
     els.resBagsVal.textContent = `${clearedBags}`;
     els.resLostVal.textContent = `${state.forgottenCount}`;
@@ -1686,7 +1669,6 @@
       shareToX({
         score: state.score,
         stationNum,
-        stationName,
         exitedCount: state.exitedCount,
         clearedBags,
       });
@@ -1696,10 +1678,10 @@
     els.resultModal.hidden = false;
   }
 
-  function shareToX({ score, stationNum, stationName, exitedCount, clearedBags }) {
+  function shareToX({ score, stationNum, exitedCount, clearedBags }) {
     const gameUrl = `${window.location.origin}${window.location.pathname}`;
     const text =
-      `電車2048エンドレス ${score.toLocaleString()}点（${stationNum}駅 ${stationName} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
+      `電車2048エンドレス ${score.toLocaleString()}点（ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
       `#電車2048 #ブラウザゲーム\n`;
     const shareUrl =
       `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
