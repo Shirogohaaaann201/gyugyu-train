@@ -123,6 +123,7 @@
     startOverlay: document.getElementById('start-overlay'),
     startBestVal: document.getElementById('start-best-val'),
     btnStart: document.getElementById('btn-start'),
+    btnStartHelp: document.getElementById('btn-start-help'),
     resultModal: document.getElementById('result-modal'),
     modalBadge: document.getElementById('modal-badge'),
     modalTitle: document.getElementById('modal-title'),
@@ -1913,8 +1914,43 @@
           `</div></div>`,
       },
       {
-        title: '座席と4席降車',
-        desc: '隣が同色（または空席）なら着席。\n同色が4席そろうと一斉降車！',
+        title: '座席に座れる条件',
+        desc: '隣が同色（反対が別色でも）か空き隣ならOK。\n同色がなく別色の隣だけはNG！',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-seat-cases">` +
+          `<div class="hv-seat-case">` +
+          `<div class="hv-seat-strip is-ok">` +
+          `<div class="hv-seat-cell"></div>` +
+          `<div class="hv-seat-cell is-target-ok">${k('red', true)}</div>` +
+          `<div class="hv-seat-cell"></div>` +
+          `</div>` +
+          `<span class="hv-seat-pill ok">OK</span>` +
+          `<span class="hv-seat-cap">両隣が空き</span>` +
+          `</div>` +
+          `<div class="hv-seat-case">` +
+          `<div class="hv-seat-strip is-ok">` +
+          `<div class="hv-seat-cell">${k('red', true)}</div>` +
+          `<div class="hv-seat-cell is-target-ok">${k('red', true)}</div>` +
+          `<div class="hv-seat-cell">${k('blue', true)}</div>` +
+          `</div>` +
+          `<span class="hv-seat-pill ok">OK</span>` +
+          `<span class="hv-seat-cap">同色の隣</span>` +
+          `</div>` +
+          `<div class="hv-seat-case">` +
+          `<div class="hv-seat-strip is-ng">` +
+          `<div class="hv-seat-cell">${k('blue', true)}</div>` +
+          `<div class="hv-seat-cell is-target-ng">${k('red', true)}<span class="hv-seat-x">×</span></div>` +
+          `<div class="hv-seat-cell"></div>` +
+          `</div>` +
+          `<span class="hv-seat-pill ng">NG</span>` +
+          `<span class="hv-seat-cap">別色だけ</span>` +
+          `</div>` +
+          `</div></div>`,
+      },
+      {
+        title: 'ベンチで4席降車',
+        desc: '同じ色が4席そろうと一斉降車。\n黒荷物も1個いっしょに消去！',
         visual:
           `<div class="hv-scene">` +
           `<div class="hv-bench-strip">` +
@@ -1925,7 +1961,7 @@
           `</div>` +
           `<div class="hv-col">` +
           `<span class="hv-chip good">4席そろって降車！</span>` +
-          `<span class="hv-chip bad">別色の隣だけはNG</span>` +
+          `<span class="hv-chip good">黒荷物も1個消去</span>` +
           `</div></div>`,
       },
       {
@@ -2245,6 +2281,9 @@
 
     if (els.btnStart) {
       els.btnStart.addEventListener('click', startGame);
+    }
+    if (els.btnStartHelp) {
+      els.btnStartHelp.addEventListener('click', openHelpModal);
     }
 
     els.btnReset.addEventListener('click', onResetButtonClick);

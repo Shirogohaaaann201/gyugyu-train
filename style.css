@@ -49,8 +49,39 @@ body {
 
 body {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
+}
+
+.pc-key-hint {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.85);
+  letter-spacing: 0.02em;
+}
+
+.pc-key-hint kbd,
+.help-pc-hint kbd {
+  display: inline-block;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2.5px 5px;
+  border-radius: 5px;
+  margin: 0 1px;
+}
+
+.pc-key-hint kbd {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #f8fafc;
 }
 
 .app-shell {
@@ -76,6 +107,19 @@ body {
       0 0 0 6px #2a374a,
       inset 0 1px 0 rgba(255, 255, 255, 0.8);
     padding: 12px 12px 10px;
+  }
+}
+
+@media (min-width: 480px) and (hover: hover) and (pointer: fine) {
+  body {
+    padding: 14px 0 12px;
+    gap: 14px;
+  }
+  .app-shell {
+    height: min(calc(100dvh - 68px), 820px);
+  }
+  .pc-key-hint {
+    display: inline-flex;
   }
 }
 
@@ -1218,6 +1262,26 @@ body {
   letter-spacing: 0.04em;
 }
 
+.start-help-btn {
+  background: transparent;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.start-help-btn:hover {
+  background: #f1f5f9;
+  color: var(--text-main);
+}
+
+.start-help-btn:active {
+  transform: scale(0.96);
+}
+
 /* ================= モーダル ================= */
 .modal-backdrop {
   position: fixed;
@@ -1415,7 +1479,7 @@ body {
 
 .help-visual {
   width: 100%;
-  height: 152px;
+  height: 158px;
   border-radius: 16px;
   background: linear-gradient(180deg, #e8eef6 0%, #dbe4f0 100%);
   border: 1.5px solid #cbd5e1;
@@ -1494,6 +1558,28 @@ body {
 .help-dot.is-active {
   width: 22px;
   background: #2563eb;
+}
+
+.help-pc-hint {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.help-pc-hint kbd {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: var(--text-main);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .help-pc-hint {
+    display: flex;
+  }
 }
 
 /* ルール図解（ミニ盤面パーツ） */
@@ -1810,6 +1896,103 @@ body {
 .hv-stand-pair .hv-cell {
   width: 44px;
   height: 44px;
+}
+
+/* 着席OK/NGルール比較 */
+.hv-seat-cases {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.hv-seat-case {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 72px;
+}
+
+.hv-seat-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--backrest-dark);
+  padding: 3px;
+  border-radius: 9px;
+  border: 1.5px solid #475569;
+}
+
+.hv-seat-strip.is-ok { border-color: #22c55e; }
+.hv-seat-strip.is-ng { border-color: #ef4444; }
+
+.hv-seat-cell {
+  width: 34px;
+  height: 27px;
+  background: var(--seat-base);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.hv-seat-cell .hv-kokeshi {
+  width: 25px;
+  height: 25px;
+}
+
+.hv-seat-cell.is-target-ok {
+  background: rgba(34, 197, 94, 0.25);
+  box-shadow: inset 0 0 0 1.5px #4ade80;
+}
+
+.hv-seat-cell.is-target-ng {
+  background: rgba(239, 68, 68, 0.25);
+  box-shadow: inset 0 0 0 1.5px #f87171;
+}
+
+.hv-seat-x {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #dc2626;
+  text-shadow: 0 0 4px #fff, 0 0 4px #fff;
+  pointer-events: none;
+}
+
+.hv-seat-pill {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.hv-seat-pill.ok {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.hv-seat-pill.ng {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.hv-seat-cap {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
 }
 
 @media (max-height: 670px) {

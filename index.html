@@ -135,6 +135,13 @@
     </footer>
   </div>
 
+  <!-- PC向け操作ヒント（ポインター環境＆幅広画面のみ表示） -->
+  <div class="pc-key-hint" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> スライド</span>
+    <span class="pc-hint-sep">・</span>
+    <span>座席クリック 離席</span>
+  </div>
+
   <!-- 初回タイトルオーバーレイ -->
   <div class="start-overlay" id="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
     <div class="start-card">
@@ -144,6 +151,7 @@
         <span class="start-best-val" id="start-best-val">0</span>
       </div>
       <button id="btn-start" class="btn-primary start-btn" type="button">START！</button>
+      <button id="btn-start-help" class="start-help-btn" type="button">ルールを見る</button>
     </div>
   </div>
 
@@ -187,6 +195,11 @@
           <button id="btn-help-prev" class="help-arrow-btn" type="button" aria-label="前のルール">‹</button>
           <div class="help-dots" id="help-dots" role="tablist" aria-label="ルールページ"></div>
           <button id="btn-help-next" class="help-arrow-btn" type="button" aria-label="次のルール">›</button>
+        </div>
+        <div class="help-pc-hint" aria-hidden="true">
+          <span><kbd>←</kbd><kbd>→</kbd> ページ切替</span>
+          <span>・</span>
+          <span><kbd>Esc</kbd> 閉じる</span>
         </div>
       </div>
     </div>
