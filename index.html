@@ -35,12 +35,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.6 2.6 0 0 1 5 .8c0 1.7-2.6 2.2-2.6 3.7"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg>
             </span>
           </button>
-          <button id="btn-undo" class="icon-btn" type="button" title="1手戻す" aria-label="1手戻す">
-            <span class="svg-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-            </span>
-            <span class="btn-txt">戻す</span>
-          </button>
           <button id="btn-reset" class="icon-btn" type="button" title="やり直す" aria-label="やり直す">
             <span class="svg-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -67,7 +61,6 @@
 
         <div class="stats-pills">
           <span class="stat-chip" id="exited-chip" title="降車人数">降 0</span>
-          <span class="stat-chip is-lost" id="lost-chip" title="忘れ物">忘 0</span>
         </div>
       </div>
     </header>
@@ -142,6 +135,18 @@
     </footer>
   </div>
 
+  <!-- 初回タイトルオーバーレイ -->
+  <div class="start-overlay" id="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-card">
+      <h1 class="start-title" id="start-title">電車2048エンドレス</h1>
+      <div class="start-best">
+        <span class="start-best-label">BEST</span>
+        <span class="start-best-val" id="start-best-val">0</span>
+      </div>
+      <button id="btn-start" class="btn-primary start-btn" type="button">START！</button>
+    </div>
+  </div>
+
   <!-- リザルト（満員ゲームオーバー）モーダル -->
   <div class="modal-backdrop" id="result-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
@@ -162,31 +167,28 @@
           <span class="result-stat-label">消した荷物</span>
           <span class="result-stat-val" id="res-bags-val">0</span>
         </div>
-        <div class="result-stat">
-          <span class="result-stat-label">忘れ物</span>
-          <span class="result-stat-val" id="res-lost-val">0</span>
-        </div>
       </div>
       <div class="modal-actions" id="modal-actions"></div>
     </div>
   </div>
 
-  <!-- ルール説明モーダル -->
+  <!-- ルール説明モーダル（1画面1説明スワイプ） -->
   <div class="modal-backdrop" id="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="modal-card modal-help">
       <div class="stage-modal-header">
         <h2 class="modal-title" id="help-modal-title">ルール</h2>
         <button id="btn-close-help" class="close-modal-btn" type="button" aria-label="閉じる">✕</button>
       </div>
-      <ul class="help-list">
-        <li><b>移動</b>：スワイプで全員・全荷物が端まで滑る（上下は座席も移動）</li>
-        <li><b>合体</b>：同色かつ同数（1+1→2、2+2→4）で合体。座席の同色・同数客へ横押し合体も可</li>
-        <li><b>着席</b>：隣が同色なら可。同色がいない場合、元から別色が隣にいる席は不可。空席並びへの同時着席は可</li>
-        <li><b>ベンチ降車</b>：同色が4席並ぶと一斉降車（黒荷物1個消去）</li>
-        <li><b>離席</b>：座席タップ／通路方向スワイプ。前が同色荷物なら回収、同色・同数客なら合体</li>
-        <li><b>荷物</b>：上限は人数×2個。4手放置で黒化。黒荷物は×4合体か4席降車で消去</li>
-        <li><b>周回</b>：5駅で1周（8手ごとに発車）。LAP 2で出口シャッフル、LAP 3から出口欠け＆急カーブ／急加減速が発生</li>
-      </ul>
+      <div class="help-carousel" id="help-carousel">
+        <div class="help-viewport" id="help-viewport">
+          <div class="help-track" id="help-track"></div>
+        </div>
+        <div class="help-nav">
+          <button id="btn-help-prev" class="help-arrow-btn" type="button" aria-label="前のルール">‹</button>
+          <div class="help-dots" id="help-dots" role="tablist" aria-label="ルールページ"></div>
+          <button id="btn-help-next" class="help-arrow-btn" type="button" aria-label="次のルール">›</button>
+        </div>
+      </div>
     </div>
   </div>
 

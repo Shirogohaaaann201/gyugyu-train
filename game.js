@@ -103,7 +103,6 @@
     scoreVal: document.getElementById('score-val'),
     bestVal: document.getElementById('best-val'),
     exitedChip: document.getElementById('exited-chip'),
-    lostChip: document.getElementById('lost-chip'),
     lineSign: document.getElementById('train-line-sign'),
     signClosedBadge: document.getElementById('sign-closed-badge'),
     signClosedDot: document.getElementById('sign-closed-dot'),
@@ -118,10 +117,12 @@
     pieceLayer: document.getElementById('piece-layer'),
     fxLayer: document.getElementById('fx-layer'),
     btnHelp: document.getElementById('btn-help'),
-    btnUndo: document.getElementById('btn-undo'),
     btnReset: document.getElementById('btn-reset'),
     btnSound: document.getElementById('btn-sound'),
     soundIcon: document.getElementById('sound-icon'),
+    startOverlay: document.getElementById('start-overlay'),
+    startBestVal: document.getElementById('start-best-val'),
+    btnStart: document.getElementById('btn-start'),
     resultModal: document.getElementById('result-modal'),
     modalBadge: document.getElementById('modal-badge'),
     modalTitle: document.getElementById('modal-title'),
@@ -130,9 +131,13 @@
     resStationSub: document.getElementById('res-station-sub'),
     resExitedVal: document.getElementById('res-exited-val'),
     resBagsVal: document.getElementById('res-bags-val'),
-    resLostVal: document.getElementById('res-lost-val'),
     modalActions: document.getElementById('modal-actions'),
     helpModal: document.getElementById('help-modal'),
+    helpViewport: document.getElementById('help-viewport'),
+    helpTrack: document.getElementById('help-track'),
+    helpDots: document.getElementById('help-dots'),
+    btnHelpPrev: document.getElementById('btn-help-prev'),
+    btnHelpNext: document.getElementById('btn-help-next'),
     btnCloseHelp: document.getElementById('btn-close-help'),
     adContainer: document.getElementById('ad-container'),
     adPlaceholder: document.getElementById('ad-placeholder'),
@@ -229,9 +234,15 @@
   const save = loadSave();
   let cellSize = 58;
   let state = null;
-  let undoStack = [];
   let isAnimating = false;
   let isGameOver = false;
+  let hasStarted = false;
+  let runToken = 0;
+  let runStartBest = save.bestScore;
+  let resetConfirmTimer = null;
+  let helpSlideIdx = 0;
+  let helpSlideCount = 0;
+  let helpPointer = null;
   let nextUid = 1;
   let activePointer = null;
 
@@ -308,7 +319,6 @@
       moves: src.moves,
       score: src.score,
       exitedCount: src.exitedCount,
-      forgottenCount: src.forgottenCount,
       clearedBags: src.clearedBags || 0,
       runSeed: src.runSeed || 1,
     };
@@ -475,7 +485,6 @@
       moves: 0,
       score: 0,
       exitedCount: 0,
-      forgottenCount: 0,
       clearedBags: 0,
       runSeed: Math.floor(Math.random() * 100000) + 1,
     };
@@ -1215,9 +1224,6 @@
     lastRenderedScore = state.score;
     els.bestVal.textContent = Math.max(save.bestScore, state.score).toLocaleString();
     els.exitedChip.textContent = `降 ${state.exitedCount}`;
-    els.lostChip.textContent = `忘 ${state.forgottenCount}`;
-    els.lostChip.classList.toggle('has-lost', state.forgottenCount > 0);
-    els.btnUndo.disabled = undoStack.length === 0 || isAnimating;
   }
 
   function renderAll() {
@@ -1394,8 +1400,8 @@
     }
   }
 
-  async function playStationTransit(stationNum, cfg, jolts = []) {
-    if (!els.stationTransit) return;
+  async function playStationTransit(stationNum, cfg, jolts = [], token = runToken) {
+    if (!els.stationTransit || token !== runToken) return;
     const { lap, stInLap } = getLapInfo(stationNum);
     const isNewLap = stInLap === 1 && lap >= 2;
     const stLabel = getStationLabel(stationNum);
@@ -1445,19 +1451,21 @@
     }
 
     await delay(400);
+    if (token !== runToken) return;
     renderHeader();
     renderDoorsAndFloor();
     renderBench();
     syncPiecesDom();
 
     await delay(400);
+    if (token !== runToken) return;
     els.stationTransit.hidden = true;
     els.trainCar.classList.remove('is-departing');
     renderHeader();
   }
 
-  async function applyTransitJolts(jolts) {
-    if (!jolts || jolts.length === 0) return;
+  async function applyTransitJolts(jolts, token = runToken) {
+    if (!jolts || jolts.length === 0 || token !== runToken) return;
     const altDirs = [
       { dx: -1, dy: 0, cls: 'is-jolt-left' },
       { dx: 1, dy: 0, cls: 'is-jolt-right' },
@@ -1465,6 +1473,7 @@
       { dx: 0, dy: 1, cls: 'is-jolt-down' },
     ];
     for (const j of jolts) {
+      if (token !== runToken) return;
       let res = simulateGlobalSlide(state, j.dx, j.dy);
       let usedCls = j.cls;
       if (!res.movedAny) {
@@ -1482,18 +1491,22 @@
       syncPiecesDom();
       playSlideFeedback(res.events);
       await delay(260);
-      await checkAndAnimateBenchClears();
+      if (token !== runToken) return;
+      await checkAndAnimateBenchClears(token);
+      if (token !== runToken) return;
     }
   }
 
   // ================= 4人揃い降車＆黒荷物掃除 =================
-  async function checkAndAnimateBenchClears() {
+  async function checkAndAnimateBenchClears(token = runToken) {
+    if (token !== runToken) return false;
     let clearedAny = false;
 
     for (const [benchArr, col] of [
       [state.leftBench, 0],
       [state.rightBench, 4],
     ]) {
+      if (token !== runToken) return false;
       const indices = findFourInRow(benchArr);
       if (indices.length >= 4) {
         clearedAny = true;
@@ -1536,6 +1549,7 @@
         syncPiecesDom();
         renderHeader();
         await delay(250);
+        if (token !== runToken) return false;
       }
     }
 
@@ -1543,7 +1557,8 @@
   }
 
   // ================= ターン終了処理（荷物劣化＆乗車スポーン） =================
-  async function finalizeTurn(prevStation) {
+  async function finalizeTurn(prevStation, token = runToken) {
+    if (token !== runToken) return;
     const stationNum = getStationNumber();
 
     // 1. 色つき荷物の期限減少（今ターン合体したばかり・新登場はスキップ）
@@ -1561,7 +1576,6 @@
           p.count = 1;
           p.ttl = 0;
           p.justPopped = true;
-          state.forgottenCount += 1;
           anyExpired = true;
         }
       }
@@ -1639,8 +1653,10 @@
     // 3. 駅到着演出（発車→停車＋LAP 3以降の急カーブ／急加減速）
     if (stationNum > prevStation) {
       const jolts = planStationJolts(stationNum, state.runSeed);
-      await playStationTransit(stationNum, stationCfg, jolts);
-      await applyTransitJolts(jolts);
+      await playStationTransit(stationNum, stationCfg, jolts, token);
+      if (token !== runToken) return;
+      await applyTransitJolts(jolts, token);
+      if (token !== runToken) return;
     } else {
       renderHeader();
       renderDoorsAndFloor();
@@ -1655,15 +1671,15 @@
 
     if (!hasAnyValidMove(state)) {
       await delay(300);
+      if (token !== runToken) return;
       handleGameOver();
     }
   }
 
   // ================= 操作実行 =================
   async function executeGlobalSlide(dx, dy) {
-    if (isAnimating || isGameOver) return;
+    if (!hasStarted || isAnimating || isGameOver || !els.helpModal.hidden) return;
 
-    const snapshot = cloneState(state);
     const prevStation = getStationNumber();
     const { nextState, movedAny, events } = simulateGlobalSlide(state, dx, dy);
 
@@ -1679,9 +1695,9 @@
       return;
     }
 
+    const token = runToken;
     isAnimating = true;
-    undoStack.push(snapshot);
-    if (undoStack.length > 15) undoStack.shift();
+    clearResetConfirm();
 
     nextState.moves += 1;
     state = nextState;
@@ -1693,14 +1709,17 @@
     playSlideFeedback(events);
 
     await delay(175);
-    await checkAndAnimateBenchClears();
-    await finalizeTurn(prevStation);
+    if (token !== runToken) return;
+    await checkAndAnimateBenchClears(token);
+    if (token !== runToken) return;
+    await finalizeTurn(prevStation, token);
+    if (token !== runToken) return;
     isAnimating = false;
     renderHeader();
   }
 
   async function executeStandUp(side, row) {
-    if (isAnimating || isGameOver) return;
+    if (!hasStarted || isAnimating || isGameOver || !els.helpModal.hidden) return;
     const res = inspectStandUp(state, side, row);
     if (!res.ok) {
       if (res.reason === 'empty_seat') return;
@@ -1717,10 +1736,10 @@
       return;
     }
 
+    const token = runToken;
     isAnimating = true;
+    clearResetConfirm();
     const prevStation = getStationNumber();
-    undoStack.push(cloneState(state));
-    if (undoStack.length > 15) undoStack.shift();
 
     const benchArr = side === 'left' ? state.leftBench : state.rightBench;
     const { mode, aisleCol, pax, blocker } = res;
@@ -1775,15 +1794,18 @@
     }
 
     await delay(170);
-    await checkAndAnimateBenchClears();
-    await finalizeTurn(prevStation);
+    if (token !== runToken) return;
+    await checkAndAnimateBenchClears(token);
+    if (token !== runToken) return;
+    await finalizeTurn(prevStation, token);
+    if (token !== runToken) return;
     isAnimating = false;
     renderHeader();
   }
 
   // ================= ポインター入力 =================
   function onBoardPointerDown(e) {
-    if (isAnimating || isGameOver) return;
+    if (!hasStarted || isAnimating || isGameOver || !els.helpModal.hidden) return;
     sfx.init();
 
     const benchEl = e.target.closest('.bench-pax');
@@ -1854,12 +1876,250 @@
     }
   }
 
+  // ================= ルール説明（1画面1説明スワイプ） =================
+  function buildHelpSlides() {
+    const k = (color, seated = false, cls = '') =>
+      `<span class="hv-kokeshi ${cls}">${createKokeshiSvg(color, seated)}</span>`;
+    return [
+      {
+        title: '全員まとめてスライド',
+        desc: 'スワイプ（矢印 / WASD）で客も荷物も端まで滑る。\n同色EXITから降車！',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-mini-car">` +
+          `<div class="hv-door-row"><span class="hv-door red">▲ EXIT</span><span class="hv-door blue">▲ EXIT</span></div>` +
+          `<div class="hv-grid-3">` +
+          `<div class="hv-cell seat">${k('red', true, 'sm')}</div>` +
+          `<div class="hv-cell">${k('red', false, 'sm')}</div>` +
+          `<div class="hv-cell">${k('blue', false, 'sm')}</div>` +
+          `<div class="hv-cell seat"></div>` +
+          `<div class="hv-cell"></div>` +
+          `<div class="hv-cell">${k('red', false, 'sm')}</div>` +
+          `</div></div>` +
+          `<div class="hv-arrow-pad" aria-hidden="true">` +
+          `<span class="hv-arrow-key empty"></span><span class="hv-arrow-key">↑</span><span class="hv-arrow-key empty"></span>` +
+          `<span class="hv-arrow-key">←</span><span class="hv-arrow-key empty"></span><span class="hv-arrow-key">→</span>` +
+          `<span class="hv-arrow-key empty"></span><span class="hv-arrow-key">↓</span><span class="hv-arrow-key empty"></span>` +
+          `</div></div>`,
+      },
+      {
+        title: '同色・同数で合体',
+        desc: '1+1→2、2+2→4のように\n同じ色・同じ数だけ合体できる。',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-col">` +
+          `<div class="hv-row">${k('red', false, 'md')}<span class="hv-op">+</span>${k('red', false, 'md')}<span class="hv-op">→</span><span class="hv-kokeshi md">${createKokeshiSvg('red', false)}<span class="hv-badge">×2</span></span></div>` +
+          `<div class="hv-row"><span class="hv-kokeshi md">${createKokeshiSvg('blue', false)}<span class="hv-badge">×2</span></span><span class="hv-op">+</span><span class="hv-kokeshi md">${createKokeshiSvg('blue', false)}<span class="hv-badge">×2</span></span><span class="hv-op">→</span><span class="hv-kokeshi md">${createKokeshiSvg('blue', false)}<span class="hv-badge is-gold">×4</span></span></div>` +
+          `</div></div>`,
+      },
+      {
+        title: '座席と4席降車',
+        desc: '隣が同色（または空席）なら着席。\n同色が4席そろうと一斉降車！',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-bench-strip">` +
+          `<div class="hv-bench-slot">${k('blue', true)}</div>` +
+          `<div class="hv-bench-slot">${k('blue', true)}</div>` +
+          `<div class="hv-bench-slot">${k('blue', true)}</div>` +
+          `<div class="hv-bench-slot">${k('blue', true)}</div>` +
+          `</div>` +
+          `<div class="hv-col">` +
+          `<span class="hv-chip good">4席そろって降車！</span>` +
+          `<span class="hv-chip bad">別色の隣だけはNG</span>` +
+          `</div></div>`,
+      },
+      {
+        title: '座席から立ち上がる',
+        desc: '座席タップ（または通路側スワイプ）。\n前の同色荷物の回収・合体も可。',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-stand-pair">` +
+          `<div class="hv-cell seat">${k('red', true, 'sm')}<span class="hv-tap-ring"></span></div>` +
+          `<div class="hv-cell"></div>` +
+          `</div>` +
+          `<span class="hv-op">→</span>` +
+          `<div class="hv-stand-pair">` +
+          `<div class="hv-cell seat"></div>` +
+          `<div class="hv-cell">${k('red', false, 'sm')}</div>` +
+          `</div></div>`,
+      },
+      {
+        title: '荷物と黒荷物',
+        desc: '色荷物は4手放置で黒化。\n黒荷物は×4合体か4席降車で消去。',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-bag blue"><span class="hv-bag-ttl">4</span></div>` +
+          `<span class="hv-op">→</span>` +
+          `<div class="hv-bag black">${SVG_LOCK}</div>` +
+          `<span class="hv-op">→</span>` +
+          `<div class="hv-bag-slot">` +
+          `<div class="hv-bag black">${SVG_LOCK}<span class="hv-bag-cnt">×4</span></div>` +
+          `<span class="hv-chip good hv-bag-clear-tag">消去！</span>` +
+          `</div></div>`,
+      },
+      {
+        title: '周回とイベント',
+        desc: '8手ごとに発車、5駅で1周。\n周回するほど出口や揺れが変化！',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-lap-card">` +
+          `<div class="hv-lap-row"><span class="hv-chip l1">LAP 1</span><span>色・荷物が順に登場</span></div>` +
+          `<div class="hv-lap-row"><span class="hv-chip l2">LAP 2</span><span>出口シャッフル</span></div>` +
+          `<div class="hv-lap-row"><span class="hv-chip l3">LAP 3+</span><span>出口欠け・急カーブ</span></div>` +
+          `</div></div>`,
+      },
+    ];
+  }
+
+  function setHelpSlide(idx) {
+    if (!els.helpTrack || helpSlideCount === 0) return;
+    helpSlideIdx = Math.max(0, Math.min(helpSlideCount - 1, idx));
+    els.helpTrack.classList.remove('is-dragging');
+    els.helpTrack.style.transform = `translate3d(-${helpSlideIdx * 100}%, 0, 0)`;
+    if (els.btnHelpPrev) els.btnHelpPrev.disabled = helpSlideIdx === 0;
+    if (els.btnHelpNext) els.btnHelpNext.disabled = helpSlideIdx === helpSlideCount - 1;
+    if (els.helpDots) {
+      Array.from(els.helpDots.children).forEach((dot, i) => {
+        const active = i === helpSlideIdx;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+  }
+
+  function initHelpCarousel() {
+    if (!els.helpTrack || !els.helpDots) return;
+    const slides = buildHelpSlides();
+    helpSlideCount = slides.length;
+    els.helpTrack.innerHTML = '';
+    els.helpDots.innerHTML = '';
+
+    slides.forEach((slide, i) => {
+      const slideEl = document.createElement('section');
+      slideEl.className = 'help-slide';
+      slideEl.innerHTML =
+        `<div class="help-visual">${slide.visual}</div>` +
+        `<h3 class="help-slide-title">${slide.title}</h3>` +
+        `<p class="help-slide-desc">${slide.desc.replace(/\n/g, '<br />')}</p>`;
+      els.helpTrack.appendChild(slideEl);
+
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'help-dot';
+      dot.setAttribute('role', 'tab');
+      dot.setAttribute('aria-label', `${i + 1}ページ目: ${slide.title}`);
+      dot.addEventListener('click', () => {
+        sfx.tap();
+        setHelpSlide(i);
+      });
+      els.helpDots.appendChild(dot);
+    });
+
+    if (els.btnHelpPrev) {
+      els.btnHelpPrev.addEventListener('click', () => {
+        if (helpSlideIdx > 0) {
+          sfx.tap();
+          setHelpSlide(helpSlideIdx - 1);
+        }
+      });
+    }
+    if (els.btnHelpNext) {
+      els.btnHelpNext.addEventListener('click', () => {
+        if (helpSlideIdx < helpSlideCount - 1) {
+          sfx.tap();
+          setHelpSlide(helpSlideIdx + 1);
+        }
+      });
+    }
+
+    if (els.helpViewport) {
+      const endDrag = (e) => {
+        if (!helpPointer || e.pointerId !== helpPointer.pointerId) return;
+        const dx = e.clientX - helpPointer.startX;
+        const wasDragging = helpPointer.dragging;
+        helpPointer = null;
+        els.helpTrack.classList.remove('is-dragging');
+        if (wasDragging) {
+          if (dx <= -36 && helpSlideIdx < helpSlideCount - 1) {
+            sfx.tap();
+            setHelpSlide(helpSlideIdx + 1);
+          } else if (dx >= 36 && helpSlideIdx > 0) {
+            sfx.tap();
+            setHelpSlide(helpSlideIdx - 1);
+          } else {
+            setHelpSlide(helpSlideIdx);
+          }
+        }
+      };
+
+      els.helpViewport.addEventListener('pointerdown', (e) => {
+        helpPointer = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          dragging: false,
+        };
+        try {
+          els.helpViewport.setPointerCapture(e.pointerId);
+        } catch (_) {
+          // ignore
+        }
+      });
+
+      els.helpViewport.addEventListener('pointermove', (e) => {
+        if (!helpPointer || e.pointerId !== helpPointer.pointerId) return;
+        const dx = e.clientX - helpPointer.startX;
+        const dy = e.clientY - helpPointer.startY;
+        if (!helpPointer.dragging) {
+          if (Math.abs(dx) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) {
+            helpPointer = null;
+            return;
+          }
+          helpPointer.dragging = true;
+          els.helpTrack.classList.add('is-dragging');
+        }
+        e.preventDefault();
+        const width = els.helpViewport.clientWidth || 300;
+        let offsetPx = dx;
+        if ((helpSlideIdx === 0 && dx > 0) || (helpSlideIdx === helpSlideCount - 1 && dx < 0)) {
+          offsetPx = dx * 0.25;
+        }
+        const pct = -helpSlideIdx * 100 + (offsetPx / width) * 100;
+        els.helpTrack.style.transform = `translate3d(${pct}%, 0, 0)`;
+      });
+
+      els.helpViewport.addEventListener('pointerup', endDrag);
+      els.helpViewport.addEventListener('pointercancel', endDrag);
+    }
+
+    setHelpSlide(0);
+  }
+
+  function openHelpModal() {
+    sfx.tap();
+    setHelpSlide(0);
+    els.helpModal.hidden = false;
+  }
+
+  function closeHelpModal() {
+    els.helpModal.hidden = true;
+  }
+
+  function startGame() {
+    if (hasStarted) return;
+    sfx.init();
+    sfx.tap();
+    hasStarted = true;
+    if (els.startOverlay) els.startOverlay.hidden = true;
+  }
+
   // ================= ゲームオーバー＆リセット =================
   function handleGameOver() {
     isGameOver = true;
     sfx.gameOver();
 
-    const isNewRecord = state.score > 0 && state.score >= save.bestScore;
+    const isNewRecord = state.score > 0 && state.score > runStartBest;
     if (state.score > save.bestScore) {
       save.bestScore = state.score;
       persistSave();
@@ -1878,18 +2138,8 @@
     els.resStationSub.textContent = `LAP ${lap}`;
     els.resExitedVal.textContent = `${state.exitedCount}`;
     els.resBagsVal.textContent = `${clearedBags}`;
-    els.resLostVal.textContent = `${state.forgottenCount}`;
 
     els.modalActions.innerHTML = '';
-    if (undoStack.length > 0) {
-      const undoBtn = document.createElement('button');
-      undoBtn.className = 'btn-secondary';
-      undoBtn.type = 'button';
-      undoBtn.textContent = '1手戻す';
-      undoBtn.addEventListener('click', undoLastMove);
-      els.modalActions.appendChild(undoBtn);
-    }
-
     const retryBtn = document.createElement('button');
     retryBtn.className = 'btn-primary';
     retryBtn.type = 'button';
@@ -1934,28 +2184,56 @@
     els.adPlaceholder.hidden = IS_PRODUCTION;
   }
 
+  function clearResetConfirm() {
+    if (resetConfirmTimer) {
+      clearTimeout(resetConfirmTimer);
+      resetConfirmTimer = null;
+    }
+    if (els.btnReset) {
+      els.btnReset.classList.remove('is-confirm');
+      els.btnReset.setAttribute('aria-label', 'やり直す');
+      const txt = els.btnReset.querySelector('.btn-txt');
+      if (txt) txt.textContent = '最初';
+    }
+  }
+
+  function onResetButtonClick() {
+    sfx.tap();
+    if (!isGameOver && state && state.moves > 0 && !els.btnReset.classList.contains('is-confirm')) {
+      els.btnReset.classList.add('is-confirm');
+      els.btnReset.setAttribute('aria-label', 'もう一度押してリセット');
+      const txt = els.btnReset.querySelector('.btn-txt');
+      if (txt) txt.textContent = '確認?';
+      resetConfirmTimer = setTimeout(clearResetConfirm, 2600);
+      return;
+    }
+    resetGame();
+  }
+
   function resetGame() {
+    clearResetConfirm();
+    runToken += 1;
     state = createInitialState();
-    undoStack = [];
+    runStartBest = save.bestScore;
+    lastRenderedScore = 0;
     isAnimating = false;
     isGameOver = false;
     activePointer = null;
     els.fxLayer.innerHTML = '';
     if (els.stationTransit) els.stationTransit.hidden = true;
-    els.trainCar.classList.remove('is-departing');
+    els.trainCar.classList.remove(
+      'is-departing',
+      'is-bump',
+      'is-bump-heavy',
+      'is-jolt-left',
+      'is-jolt-right',
+      'is-jolt-up',
+      'is-jolt-down'
+    );
     els.resultModal.hidden = true;
-    renderAll();
-  }
-
-  function undoLastMove() {
-    if (isAnimating || undoStack.length === 0) return;
-    state = undoStack.pop();
-    isGameOver = false;
-    els.fxLayer.innerHTML = '';
-    if (els.stationTransit) els.stationTransit.hidden = true;
-    els.trainCar.classList.remove('is-departing');
-    els.resultModal.hidden = true;
-    sfx.tap();
+    if (els.startBestVal) {
+      els.startBestVal.textContent = save.bestScore.toLocaleString();
+    }
     renderAll();
   }
 
@@ -1965,11 +2243,11 @@
     window.addEventListener('pointerup', onBoardPointerUp);
     window.addEventListener('pointercancel', onBoardPointerUp);
 
-    els.btnUndo.addEventListener('click', undoLastMove);
-    els.btnReset.addEventListener('click', () => {
-      sfx.tap();
-      resetGame();
-    });
+    if (els.btnStart) {
+      els.btnStart.addEventListener('click', startGame);
+    }
+
+    els.btnReset.addEventListener('click', onResetButtonClick);
 
     sfx.muted = save.muted;
     els.soundIcon.innerHTML = sfx.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
@@ -1981,26 +2259,41 @@
       if (!sfx.muted) sfx.tap();
     });
 
-    els.btnHelp.addEventListener('click', () => {
-      sfx.tap();
-      els.helpModal.hidden = false;
-    });
-    els.btnCloseHelp.addEventListener('click', () => {
-      els.helpModal.hidden = true;
-    });
+    els.btnHelp.addEventListener('click', openHelpModal);
+    els.btnCloseHelp.addEventListener('click', closeHelpModal);
     els.helpModal.addEventListener('click', (e) => {
-      if (e.target === els.helpModal) els.helpModal.hidden = true;
+      if (e.target === els.helpModal) closeHelpModal();
     });
 
     window.addEventListener('resize', renderAll);
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !els.helpModal.hidden) {
-        els.helpModal.hidden = true;
+      if (!els.helpModal.hidden) {
+        if (e.key === 'Escape') {
+          closeHelpModal();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (helpSlideIdx > 0) { sfx.tap(); setHelpSlide(helpSlideIdx - 1); }
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (helpSlideIdx < helpSlideCount - 1) { sfx.tap(); setHelpSlide(helpSlideIdx + 1); }
+          return;
+        }
         return;
       }
-      if (e.key === 'z' || e.key === 'Z') { undoLastMove(); return; }
-      if (e.key === 'r' || e.key === 'R') { resetGame(); return; }
+
+      if (!hasStarted) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startGame();
+        }
+        return;
+      }
+
       if (isAnimating || isGameOver) return;
 
       if (e.key === 'Enter' || e.key === ' ') {
@@ -2027,6 +2320,7 @@
   };
 
   initAdSlot();
+  initHelpCarousel();
   bindEvents();
   resetGame();
 })();
