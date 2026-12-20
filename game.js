@@ -150,6 +150,11 @@
     joltFlash: document.getElementById('jolt-flash'),
     joltFlashArrow: document.getElementById('jolt-flash-arrow'),
     joltFlashLabel: document.getElementById('jolt-flash-label'),
+    feverFlash: document.getElementById('fever-flash'),
+    feverEyebrow: document.getElementById('fever-eyebrow'),
+    feverTitle: document.getElementById('fever-title'),
+    feverPts: document.getElementById('fever-pts'),
+    feverSub: document.getElementById('fever-sub'),
   };
 
   // ================= サウンドエンジン =================
@@ -223,6 +228,15 @@
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         this.tone(f, f * 1.05, 0.15, 'sine', 0.1, i * 0.06);
       });
+    }
+
+    jackpot() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+      notes.forEach((f, i) => {
+        this.tone(f, f * 1.03, 0.24, 'triangle', 0.11, i * 0.055);
+      });
+      this.tone(1046.5, 1046.5, 0.45, 'sine', 0.09, 0.34);
+      this.tone(1567.98, 2093.0, 0.42, 'sine', 0.08, 0.38);
     }
 
     stationBell() {
@@ -1253,6 +1267,37 @@
     mix: ['#f43f5e', '#3b82f6', '#10b981', '#facc15', '#a855f7'],
   };
 
+  let feverHideTimer = null;
+  function clearFeverFlash() {
+    if (feverHideTimer) {
+      clearTimeout(feverHideTimer);
+      feverHideTimer = null;
+    }
+    if (els.feverFlash) {
+      els.feverFlash.hidden = true;
+      els.feverFlash.classList.remove('is-5', 'is-6');
+    }
+  }
+
+  function showFeverFlash(len, clearPts, clearedBlackCount) {
+    if (!els.feverFlash) return;
+    clearFeverFlash();
+    const is6 = len >= 6;
+    els.feverEyebrow.textContent = is6 ? '★ JACKPOT CLEAR ★' : 'SUPER CLEAR';
+    els.feverTitle.textContent = is6 ? '6連 FULL!' : '5連 CLEAR!';
+    els.feverPts.textContent = `+${clearPts.toLocaleString()} pts`;
+    if (clearedBlackCount > 0) {
+      els.feverSub.textContent = is6 ? `黒荷物 全消去（${clearedBlackCount}個）` : `黒荷物 ${clearedBlackCount}個消去`;
+      els.feverSub.hidden = false;
+    } else {
+      els.feverSub.hidden = true;
+    }
+    els.feverFlash.classList.add(is6 ? 'is-6' : 'is-5');
+    void els.feverFlash.offsetWidth;
+    els.feverFlash.hidden = false;
+    feverHideTimer = setTimeout(clearFeverFlash, is6 ? 1420 : 1000);
+  }
+
   function vibrateShort(ms = 12) {
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -1263,10 +1308,18 @@
     }
   }
 
+  function getFxGridOffset() {
+    if (!els.carGridWrap || !els.fxLayer) return { ox: 0, oy: 0 };
+    const gr = els.carGridWrap.getBoundingClientRect();
+    const fr = els.fxLayer.getBoundingClientRect();
+    return { ox: gr.left - fr.left, oy: gr.top - fr.top };
+  }
+
   function spawnParticles(col, row, paletteKey = 'gold', count = 8) {
     const palette = BURST_COLORS[paletteKey] || BURST_COLORS.gold;
-    const cx = (col + 0.5) * cellSize;
-    const cy = (row + 0.5) * cellSize;
+    const { ox, oy } = getFxGridOffset();
+    const cx = ox + (col + 0.5) * cellSize;
+    const cy = oy + (row + 0.5) * cellSize;
     for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = 'fx-particle';
@@ -1283,19 +1336,20 @@
     }
   }
 
-  function spawnLapConfetti() {
+  function spawnLapConfetti(count = 20) {
     const palette = BURST_COLORS.mix;
-    for (let i = 0; i < 20; i++) {
+    const host = els.fxLayer || els.trainCar;
+    for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = 'fx-particle is-confetti';
-      p.style.left = `${8 + Math.random() * 84}%`;
-      p.style.top = `${-4 + Math.random() * 14}%`;
+      p.style.left = `${6 + Math.random() * 88}%`;
+      p.style.top = `${-2 + Math.random() * 14}%`;
       p.style.background = palette[i % palette.length];
-      p.style.setProperty('--tx', `${(Math.random() - 0.5) * 70}px`);
-      p.style.setProperty('--ty', `${160 + Math.random() * 150}px`);
+      p.style.setProperty('--tx', `${(Math.random() - 0.5) * 90}px`);
+      p.style.setProperty('--ty', `${220 + Math.random() * 210}px`);
       p.style.setProperty('--rot', `${Math.floor(Math.random() * 540 - 270)}deg`);
-      els.trainCar.appendChild(p);
-      setTimeout(() => p.remove(), 1000);
+      host.appendChild(p);
+      setTimeout(() => p.remove(), 1100);
     }
   }
 
@@ -1313,21 +1367,31 @@
               : '';
     b.className = `fx-bubble${toneCls}`;
     b.textContent = text;
-    b.style.left = `${(col + 0.5) * cellSize}px`;
-    b.style.top = `${(row + 0.35) * cellSize}px`;
+    const { ox, oy } = getFxGridOffset();
+    const rawX = ox + (col + 0.5) * cellSize;
+    const rawY = oy + (row + 0.35) * cellSize;
+    const fxW = els.fxLayer ? els.fxLayer.clientWidth : cellSize * COLS;
+    const fxH = els.fxLayer ? els.fxLayer.clientHeight : cellSize * ROWS;
+    const estHalfW = Math.min(fxW * 0.42, Math.max(36, text.length * (tone === 'mega' ? 6.8 : tone === 'big' ? 5.6 : 4.6) + 12));
+    const x = fxW > estHalfW * 2 ? Math.max(estHalfW, Math.min(fxW - estHalfW, rawX)) : fxW / 2;
+    const y = Math.max(24, Math.min(fxH - 18, rawY));
+    b.style.left = `${x}px`;
+    b.style.top = `${y}px`;
     els.fxLayer.appendChild(b);
     setTimeout(() => b.remove(), tone === 'mega' ? 1280 : 1150);
   }
 
   function bumpCar(kind = 'normal') {
     const cls =
-      kind === 'heavy'
-        ? 'is-bump-heavy'
-        : kind === 'normal'
-          ? 'is-bump'
-          : kind;
+      kind === 'jackpot'
+        ? 'is-jackpot-shake'
+        : kind === 'heavy'
+          ? 'is-bump-heavy'
+          : kind === 'normal'
+            ? 'is-bump'
+            : kind;
     els.trainCar.classList.remove(
-      'is-bump', 'is-bump-heavy', 'is-jolt-warn', 'is-jolt-left', 'is-jolt-right', 'is-jolt-up', 'is-jolt-down'
+      'is-bump', 'is-bump-heavy', 'is-jackpot-shake', 'is-jolt-warn', 'is-jolt-left', 'is-jolt-right', 'is-jolt-up', 'is-jolt-down'
     );
     void els.trainCar.offsetWidth;
     els.trainCar.classList.add(cls);
@@ -1559,24 +1623,37 @@
               ? `5連! +${clearPts}`
               : `+${clearPts}`;
         const bubbleTone = len >= 5 || clearPts >= 600 ? 'mega' : 'big';
-        const sparkCount = len >= 6 ? 12 : len === 5 ? 10 : 6;
-        spawnBubble(col, midRow, bubbleText, bubbleTone);
+        const sparkCount = len >= 6 ? 14 : len === 5 ? 10 : 6;
+        // 5連・6連は中央カットインも出すため、通常バブルは4連のみベンチ際へ
+        if (len === 4) {
+          spawnBubble(col, midRow, bubbleText, bubbleTone);
+        }
         indices.forEach((r) => spawnParticles(col, r, clearColor, sparkCount));
         if (len >= 5) {
-          spawnParticles(col, midRow, 'gold', len >= 6 ? 20 : 12);
+          spawnParticles(col, midRow, 'gold', len >= 6 ? 22 : 14);
+          spawnParticles(2, 2.5, 'mix', len >= 6 ? 24 : 12);
+          spawnLapConfetti(len >= 6 ? 32 : 20);
         }
         if (len >= 6) {
-          spawnLapConfetti();
+          setTimeout(() => {
+            if (token === runToken) {
+              spawnParticles(1, 1.5, 'gold', 16);
+              spawnParticles(3, 3.5, 'mix', 16);
+              spawnLapConfetti(28);
+            }
+          }, 180);
         }
 
         state.score += clearPts;
         state.exitedCount += peopleCount;
 
         // 黒荷物のお掃除ボーナス（4連:1個 / 5連:2個 / 6連:全消し、大きい順に優先）
+        let clearedBlackCount = 0;
         const blackBags = state.pieces.filter((p) => p.kind === 'K');
         if (blackBags.length > 0) {
           blackBags.sort((a, b) => (b.count || 1) - (a.count || 1));
           const targets = blackBags.slice(0, blackClearMax);
+          clearedBlackCount = targets.length;
           const targetIds = new Set(targets.map((t) => t.id));
           state.pieces = state.pieces.filter((p) => !targetIds.has(p.id));
           for (const targetK of targets) {
@@ -1587,15 +1664,29 @@
           }
         }
 
-        sfx.benchClear4();
-        if (len >= 5) sfx.lapUp();
-        bumpCar('heavy');
-        vibrateShort(len >= 6 ? 35 : len === 5 ? 28 : 22);
+        if (len >= 5) {
+          showFeverFlash(len, clearPts, clearedBlackCount);
+        }
+
+        if (len >= 6) {
+          sfx.jackpot();
+          bumpCar('jackpot');
+          vibrateShort([35, 40, 45, 35, 65]);
+        } else if (len === 5) {
+          sfx.benchClear4();
+          sfx.lapUp();
+          bumpCar('heavy');
+          vibrateShort(30);
+        } else {
+          sfx.benchClear4();
+          bumpCar('heavy');
+          vibrateShort(22);
+        }
         renderDoorsAndFloor();
         renderBench();
         syncPiecesDom();
         renderHeader();
-        await delay(len >= 5 ? 320 : 250);
+        await delay(len >= 6 ? 680 : len === 5 ? 440 : 250);
         if (token !== runToken) return false;
       }
     }
@@ -1885,14 +1976,6 @@
     if (Math.abs(dx) >= threshold || Math.abs(dy) >= threshold) {
       activePointer.fired = true;
       if (Math.abs(dx) >= Math.abs(dy)) {
-        // ベンチ上の人を通路方向へスワイプしたなら立ち上がり、それ以外は全体横スライド
-        if (activePointer.benchSide) {
-          const pullDir = activePointer.benchSide === 'left' ? 1 : -1;
-          if (dx * pullDir > 0) {
-            executeStandUp(activePointer.benchSide, activePointer.benchRow);
-            return;
-          }
-        }
         executeGlobalSlide(dx > 0 ? 1 : -1, 0);
       } else {
         // 上下スワイプはベンチ上からでも全員一斉上下スライド！
@@ -2012,7 +2095,7 @@
       },
       {
         title: '座席から立ち上がる',
-        desc: '座席タップ（または通路側スワイプ）。\n前の同色荷物の回収・合体も可。',
+        desc: '座席をタップ／クリックで立ち上がり。\n前の同色荷物の回収・合体も可。',
         visual:
           `<div class="hv-scene">` +
           `<div class="hv-stand-pair">` +
@@ -2331,10 +2414,12 @@
     els.fxLayer.innerHTML = '';
     if (els.stationTransit) els.stationTransit.hidden = true;
     if (els.joltFlash) els.joltFlash.hidden = true;
+    clearFeverFlash();
     els.trainCar.classList.remove(
       'is-departing',
       'is-bump',
       'is-bump-heavy',
+      'is-jackpot-shake',
       'is-jolt-warn',
       'is-jolt-left',
       'is-jolt-right',

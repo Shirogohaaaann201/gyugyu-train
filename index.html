@@ -96,8 +96,6 @@
             <div class="bench-layer" id="bench-layer"></div>
             <!-- 通路の客＆荷物レイヤー -->
             <div class="piece-layer" id="piece-layer"></div>
-            <!-- アニメーション・吹き出しレイヤー -->
-            <div class="fx-layer" id="fx-layer"></div>
           </div>
 
           <div class="side-wall side-wall-right" aria-hidden="true">
@@ -127,6 +125,20 @@
         <div class="jolt-flash" id="jolt-flash" hidden aria-hidden="true">
           <div class="jolt-flash-arrow" id="jolt-flash-arrow">←</div>
           <div class="jolt-flash-label" id="jolt-flash-label">急カーブ！</div>
+        </div>
+      </div>
+
+      <!-- 車両外枠より上のFXレイヤー（トースト・粒子・紙吹雪） -->
+      <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+
+      <!-- 5連・6連 FULL! 派手カットイン -->
+      <div class="fever-flash" id="fever-flash" hidden aria-hidden="true">
+        <div class="fever-burst-ring"></div>
+        <div class="fever-banner">
+          <div class="fever-eyebrow" id="fever-eyebrow">SUPER CLEAR</div>
+          <div class="fever-title" id="fever-title">6連 FULL!</div>
+          <div class="fever-pts" id="fever-pts">+1,400 pts</div>
+          <div class="fever-sub" id="fever-sub" hidden></div>
         </div>
       </div>
     </main>
