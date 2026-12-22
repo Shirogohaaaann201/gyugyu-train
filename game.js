@@ -2361,8 +2361,8 @@
   function shareToX({ score, stationNum, lap, exitedCount, clearedBags }) {
     const gameUrl = `${window.location.origin}${window.location.pathname}`;
     const text =
-      `電車2048エンドレス ${score.toLocaleString()}点（LAP ${lap} / ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
-      `#電車2048 #ブラウザゲーム\n`;
+      `ぎゅうぎゅうトレイン ${score.toLocaleString()}点（LAP ${lap} / ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
+      `#ぎゅうぎゅうトレイン #ブラウザゲーム\n`;
     const shareUrl =
       `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
     const win = window.open(shareUrl, '_blank', 'noopener,noreferrer');
