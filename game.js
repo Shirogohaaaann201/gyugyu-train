@@ -1035,25 +1035,7 @@
       (c.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
     }
 
-    const streakCells = new Set();
-    const markStreaks = (benchArr, col) => {
-      let i = 0;
-      while (i < ROWS) {
-        const c = benchArr[i];
-        if (c) {
-          let j = i;
-          while (j < ROWS && benchArr[j]?.color === c.color) j++;
-          if (j - i >= 2) {
-            for (let k = i; k < j; k++) streakCells.add(`${col},${k}`);
-          }
-          i = j;
-        } else {
-          i++;
-        }
-      }
-    };
-    markStreaks(state.leftBench, 0);
-    markStreaks(state.rightBench, 4);
+    const streakCells = getBenchStreakCells();
 
     els.floorGrid.innerHTML = '';
     for (let r = 0; r < ROWS; r++) {
@@ -1091,6 +1073,37 @@
     pill.appendChild(mini);
     pill.appendChild(txt);
     return pill;
+  }
+
+  function getBenchStreakCells() {
+    const streakCells = new Set();
+    const markStreaks = (benchArr, col) => {
+      let i = 0;
+      while (i < ROWS) {
+        const c = benchArr[i];
+        if (c) {
+          let j = i;
+          while (j < ROWS && benchArr[j]?.color === c.color) j++;
+          if (j - i >= 2) {
+            for (let k = i; k < j; k++) streakCells.add(`${col},${k}`);
+          }
+          i = j;
+        } else {
+          i++;
+        }
+      }
+    };
+    markStreaks(state.leftBench, 0);
+    markStreaks(state.rightBench, 4);
+    return streakCells;
+  }
+
+  function updateBenchStreakGlow() {
+    const streakCells = getBenchStreakCells();
+    const seatCells = els.floorGrid.querySelectorAll('.floor-cell.is-seat-left, .floor-cell.is-seat-right');
+    seatCells.forEach((cell) => {
+      cell.classList.toggle('is-streak-glow', streakCells.has(`${cell.dataset.col},${cell.dataset.row}`));
+    });
   }
 
   function renderBench() {
@@ -1136,6 +1149,7 @@
 
     renderSide('left', state.leftBench, 0);
     renderSide('right', state.rightBench, 4);
+    updateBenchStreakGlow();
   }
 
   function createPieceDom(piece) {
