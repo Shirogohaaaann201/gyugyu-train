@@ -955,13 +955,25 @@
   }
 
   // ================= レンダリング =================
+  let lastViewportW = 0;
+  let lastViewportH = 0;
   function syncGridSize() {
     const vp = els.trainViewport;
     if (!vp) return;
-    const availW = Math.max(220, vp.clientWidth - 46);
-    const availH = Math.max(260, vp.clientHeight - 76);
+    lastViewportW = vp.clientWidth;
+    lastViewportH = vp.clientHeight;
+
+    const topEl = els.trainCar?.querySelector('.car-end-top');
+    const botEl = els.trainCar?.querySelector('.car-end-bottom');
+    const chromeH =
+      topEl && botEl && (topEl.offsetHeight > 0 || botEl.offsetHeight > 0)
+        ? topEl.offsetHeight + botEl.offsetHeight + 22
+        : 98;
+
+    const availW = Math.max(160, vp.clientWidth - 46);
+    const availH = Math.max(180, vp.clientHeight - chromeH);
     cellSize = Math.floor(Math.min(availW / COLS, availH / ROWS));
-    cellSize = Math.max(38, Math.min(72, cellSize));
+    cellSize = Math.max(30, Math.min(72, cellSize));
 
     const gridW = cellSize * COLS;
     const gridH = cellSize * ROWS;
@@ -969,6 +981,20 @@
     els.carGridWrap.style.height = `${gridH}px`;
     els.topDoorBar.style.width = `${gridW}px`;
     els.bottomDoorBar.style.width = `${gridW}px`;
+  }
+
+  function handleViewportResize() {
+    if (!state || !els.trainViewport) return;
+    const prevCell = cellSize;
+    const w = els.trainViewport.clientWidth;
+    const h = els.trainViewport.clientHeight;
+    if (w === lastViewportW && h === lastViewportH) return;
+    syncGridSize();
+    if (cellSize !== prevCell) {
+      renderDoorsAndFloor();
+      renderBench();
+      syncPiecesDom();
+    }
   }
 
   function renderDoorsAndFloor() {
@@ -2517,7 +2543,14 @@
       });
     }
 
-    window.addEventListener('resize', renderAll);
+    window.addEventListener('resize', handleViewportResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportResize);
+    }
+    if (typeof ResizeObserver !== 'undefined' && els.trainViewport) {
+      const ro = new ResizeObserver(handleViewportResize);
+      ro.observe(els.trainViewport);
+    }
 
     window.addEventListener('keydown', (e) => {
       if (els.privacyModal && !els.privacyModal.hidden) {
