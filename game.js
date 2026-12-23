@@ -1311,8 +1311,30 @@
     }
     if (els.feverFlash) {
       els.feverFlash.hidden = true;
-      els.feverFlash.classList.remove('is-5', 'is-6');
+      els.feverFlash.classList.remove('is-5', 'is-6', 'is-rush', 'rush-red', 'rush-blue', 'rush-green', 'rush-yellow');
     }
+  }
+
+  function showRushFlash(color, totalRushPts, sweptPeople, sweptBags) {
+    if (!els.feverFlash) return;
+    clearFeverFlash();
+    els.feverEyebrow.textContent = '★ COLOR RUSH ★';
+    els.feverTitle.textContent = `${COLOR_LABELS[color] || ''} 全降車！`;
+    els.feverPts.textContent = `+${totalRushPts.toLocaleString()} pts`;
+    if (sweptPeople > 0 || sweptBags > 0) {
+      const parts = [];
+      if (sweptPeople > 0) parts.push(`客${sweptPeople}人`);
+      if (sweptBags > 0) parts.push(`荷物${sweptBags}個`);
+      els.feverSub.textContent = parts.join('・');
+      els.feverSub.hidden = false;
+    } else {
+      els.feverSub.textContent = 'ラッシュボーナス！';
+      els.feverSub.hidden = false;
+    }
+    els.feverFlash.classList.add('is-rush', `rush-${color}`);
+    void els.feverFlash.offsetWidth;
+    els.feverFlash.hidden = false;
+    feverHideTimer = setTimeout(clearFeverFlash, 1280);
   }
 
   function showFeverFlash(len, clearPts, clearedBlackCount) {
@@ -1619,9 +1641,93 @@
       await delay(400);
       if (token !== runToken) return;
       if (els.joltFlash) els.joltFlash.hidden = true;
+      await checkAndAnimateColorRushes(res.events, token);
+      if (token !== runToken) return;
       await checkAndAnimateBenchClears(token);
       if (token !== runToken) return;
     }
+  }
+
+  // ================= ×8 EXIT 色全消し（COLOR RUSH） =================
+  async function checkAndAnimateColorRushes(events, token = runToken) {
+    if (token !== runToken || !events || events.length === 0) return false;
+    const rushColors = [];
+    const seen = new Set();
+    for (const ev of events) {
+      if (ev.type === 'exit' && (ev.count || 1) >= 8 && ev.door?.color && !seen.has(ev.door.color)) {
+        seen.add(ev.door.color);
+        rushColors.push(ev.door.color);
+      }
+    }
+    if (rushColors.length === 0) return false;
+
+    for (const color of rushColors) {
+      if (token !== runToken) return false;
+      let sweptPeople = 0;
+      let sweptBags = 0;
+      let sweepPts = 0;
+
+      // 1. 通路の同色客・同色荷物を全回収（黒荷物は残す）
+      const kept = [];
+      for (const p of state.pieces) {
+        if (p.kind === 'P' && p.color === color) {
+          const cnt = p.count || 1;
+          const bags = p.bags || 0;
+          sweptPeople += cnt;
+          sweptBags += bags;
+          sweepPts += 100 * cnt + 100 * bags;
+          state.exitedCount += cnt;
+          spawnParticles(p.pos[0], p.pos[1], color, 10);
+        } else if (p.kind === 'B' && p.color === color) {
+          const bagVal = p.count || 1;
+          sweptBags += bagVal;
+          sweepPts += 60 * bagVal;
+          state.clearedBags = (state.clearedBags || 0) + bagVal;
+          spawnParticles(p.pos[0], p.pos[1], color, 8);
+        } else {
+          kept.push(p);
+        }
+      }
+      state.pieces = kept;
+
+      // 2. 左右ベンチの同色客も全員降車
+      for (const [benchArr, col] of [
+        [state.leftBench, 0],
+        [state.rightBench, 4],
+      ]) {
+        for (let r = 0; r < ROWS; r++) {
+          const seat = benchArr[r];
+          if (seat && seat.color === color) {
+            const cnt = seat.count || 1;
+            const bags = seat.bags || 0;
+            sweptPeople += cnt;
+            sweptBags += bags;
+            sweepPts += 100 * cnt + 100 * bags;
+            state.exitedCount += cnt;
+            spawnParticles(col, r, color, 10);
+            benchArr[r] = null;
+          }
+        }
+      }
+
+      const totalRushPts = 300 + sweepPts;
+      state.score += totalRushPts;
+
+      showRushFlash(color, totalRushPts, sweptPeople, sweptBags);
+      spawnParticles(2, 2.5, color, 22);
+      spawnLapConfetti(32);
+      sfx.jackpot();
+      bumpCar('jackpot');
+      vibrateShort([25, 35, 45]);
+      renderHeader();
+      renderDoorsAndFloor();
+      renderBench();
+      syncPiecesDom();
+      await delay(560);
+      if (token !== runToken) return false;
+    }
+
+    return true;
   }
 
   // ================= 4人揃い降車＆黒荷物掃除 =================
@@ -1883,6 +1989,8 @@
     playSlideFeedback(events);
 
     await delay(175);
+    if (token !== runToken) return;
+    await checkAndAnimateColorRushes(events, token);
     if (token !== runToken) return;
     await checkAndAnimateBenchClears(token);
     if (token !== runToken) return;
@@ -2170,16 +2278,33 @@
           `</div></div>`,
       },
       {
+        title: '×8降車で色全消し',
+        desc: '×8以上を同色EXITから降ろすと、\nその色の客・荷物が全部一斉降車！',
+        visual:
+          `<div class="hv-scene">` +
+          `<div class="hv-rush-gate">` +
+          `<span class="hv-door red">▲ EXIT</span>` +
+          `<span class="hv-kokeshi md">${createKokeshiSvg('red', false)}<span class="hv-badge is-rainbow">×8</span></span>` +
+          `</div>` +
+          `<span class="hv-op">→</span>` +
+          `<div class="hv-rush-result">` +
+          `<div class="hv-rush-mini-row">${k('red', true, 'sm')}${k('red', false, 'sm')}<span class="hv-bag red xs"></span></div>` +
+          `<span class="hv-chip good">同色ぜんぶ降車！</span>` +
+          `<span class="hv-rush-note">※黒荷物は残る</span>` +
+          `</div></div>`,
+      },
+      {
         title: '得点① 客のアクション',
         desc: '5連は黒荷物2個、6連は黒荷物全消し！\n合体客は増分+80/人、荷物+100/個。',
         visual:
           `<div class="hv-scene">` +
           `<div class="hv-score-table">` +
           `<div class="hv-score-row is-head"><span class="hv-score-act">アクション</span><span class="hv-score-pts">得点</span></div>` +
-          `<div class="hv-score-row"><span class="hv-score-act">EXIT降車</span><span class="hv-score-pts">100×人×(1+荷)</span></div>` +
-          `<div class="hv-score-row"><span class="hv-score-act">客合体（通路/席/離席）</span><span class="hv-score-pts">50×合体後数</span></div>` +
-          `<div class="hv-score-row"><span class="hv-score-act">着席</span><span class="hv-score-pts">30×人数</span></div>` +
-          `<div class="hv-score-row"><span class="hv-score-act">ベンチ降車（4/5/6連）</span><span class="hv-score-pts is-gold">400/800/1400</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">EXIT降車</span><span class="hv-score-pts">100×人×(1+荷)</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">×8全消し（色ラッシュ）</span><span class="hv-score-pts is-gold">+300＋全降車</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">客合体（通路/席/離席）</span><span class="hv-score-pts">50×合体後数</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">着席</span><span class="hv-score-pts">30×人数</span></div>` +
+          `<div class="hv-score-row is-compact"><span class="hv-score-act">ベンチ降車（4/5/6連）</span><span class="hv-score-pts is-gold">400/800/1400</span></div>` +
           `</div></div>`,
       },
       {
