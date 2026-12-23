@@ -7,7 +7,12 @@
   const STATIONS_PER_LAP = 5;
   const BAG_INITIAL_TTL = 4;
   const BAGS_PER_PERSON_LIMIT = 2;
-  const IS_PRODUCTION = false; // 本番公開時（忍者AdMaxタグ設置後）に true へ切替
+  const IS_LOCAL_DEV =
+    window.location.protocol === 'file:' ||
+    /^(localhost|127\.0\.0\.1|\[\:\:1\])$/.test(window.location.hostname);
+  const IS_PRODUCTION = !IS_LOCAL_DEV; // ローカル確認時は誤クリック防止でダミー枠を表示
+  const ADMAX_PC_ID = '623cda47ca6f0497edc0f6fc345d5073';
+  const ADMAX_SP_ID = 'dd2771f47efe657df72642d04b4212e7';
   const STORAGE_KEY = 'densha_endless_2048_v1';
 
   function getMaxBags(count) {
@@ -140,8 +145,13 @@
     btnHelpPrev: document.getElementById('btn-help-prev'),
     btnHelpNext: document.getElementById('btn-help-next'),
     btnCloseHelp: document.getElementById('btn-close-help'),
+    btnPrivacy: document.getElementById('btn-privacy'),
+    privacyModal: document.getElementById('privacy-modal'),
+    btnClosePrivacy: document.getElementById('btn-close-privacy'),
     adContainer: document.getElementById('ad-container'),
     adPlaceholder: document.getElementById('ad-placeholder'),
+    adContainerPc: document.getElementById('ad-container-pc'),
+    adPlaceholderPc: document.getElementById('ad-placeholder-pc'),
     stationTransit: document.getElementById('station-transit'),
     transitCard: document.getElementById('transit-card'),
     transitEyebrow: document.getElementById('transit-eyebrow'),
@@ -2372,8 +2382,34 @@
   }
 
   function initAdSlot() {
-    if (!els.adContainer || !els.adPlaceholder) return;
-    els.adPlaceholder.hidden = IS_PRODUCTION;
+    const usePcAd = window.matchMedia('(min-width: 760px) and (hover: hover) and (pointer: fine)').matches;
+    if (els.adPlaceholder) els.adPlaceholder.hidden = IS_PRODUCTION;
+    if (els.adPlaceholderPc) els.adPlaceholderPc.hidden = IS_PRODUCTION;
+    if (!IS_PRODUCTION) return;
+
+    const target = usePcAd ? els.adContainerPc : els.adContainer;
+    const adId = usePcAd ? ADMAX_PC_ID : ADMAX_SP_ID;
+    if (!target || target.querySelector('.admax-ads')) return;
+
+    const adEl = document.createElement('div');
+    adEl.className = 'admax-ads';
+    adEl.dataset.admaxId = adId;
+    adEl.style.display = 'inline-block';
+    if (usePcAd) {
+      adEl.style.width = '728px';
+      adEl.style.height = '90px';
+    }
+    target.appendChild(adEl);
+
+    window.admaxads = window.admaxads || [];
+    window.admaxads.push({ admax_id: adId, type: 'banner' });
+
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.charset = 'utf-8';
+    script.src = 'https://adm.shinobi.jp/st/t.js';
+    script.async = true;
+    target.appendChild(script);
   }
 
   function clearResetConfirm() {
@@ -2464,9 +2500,30 @@
       if (e.target === els.helpModal) closeHelpModal();
     });
 
+    if (els.btnPrivacy && els.privacyModal) {
+      els.btnPrivacy.addEventListener('click', () => {
+        sfx.tap();
+        els.privacyModal.hidden = false;
+      });
+    }
+    if (els.btnClosePrivacy && els.privacyModal) {
+      els.btnClosePrivacy.addEventListener('click', () => {
+        els.privacyModal.hidden = true;
+      });
+    }
+    if (els.privacyModal) {
+      els.privacyModal.addEventListener('click', (e) => {
+        if (e.target === els.privacyModal) els.privacyModal.hidden = true;
+      });
+    }
+
     window.addEventListener('resize', renderAll);
 
     window.addEventListener('keydown', (e) => {
+      if (els.privacyModal && !els.privacyModal.hidden) {
+        if (e.key === 'Escape') els.privacyModal.hidden = true;
+        return;
+      }
       if (!els.helpModal.hidden) {
         if (e.key === 'Escape') {
           closeHelpModal();
@@ -2510,13 +2567,6 @@
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); executeGlobalSlide(1, 0); }
     });
   }
-
-  window.__DenshaEndless = {
-    resetGame,
-    getState: () => state,
-    getPlayer: () => ({ id: save.playerId, name: save.playerName }),
-    executeGlobalSlide,
-  };
 
   initAdSlot();
   initHelpCarousel();

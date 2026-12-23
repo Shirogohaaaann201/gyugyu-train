@@ -112,14 +112,40 @@ body {
 
 @media (min-width: 480px) and (hover: hover) and (pointer: fine) {
   body {
-    padding: 14px 0 12px;
-    gap: 14px;
+    padding: 12px 0 10px;
+    gap: 10px;
   }
   .app-shell {
-    height: min(calc(100dvh - 68px), 820px);
+    height: min(calc(100dvh - 64px), 820px);
   }
   .pc-key-hint {
     display: inline-flex;
+  }
+}
+
+.ad-pc-banner {
+  display: none;
+  flex: 0 0 auto;
+  width: 728px;
+  max-width: 100%;
+  min-height: 90px;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 760px) and (hover: hover) and (pointer: fine) {
+  body {
+    padding: 10px 0 8px;
+    gap: 8px;
+  }
+  .app-shell {
+    height: min(calc(100dvh - 150px), 780px);
+  }
+  .ad-footer {
+    display: none;
+  }
+  .ad-pc-banner {
+    display: flex;
   }
 }
 
@@ -1382,8 +1408,8 @@ body {
   flex: 0 0 auto;
   width: 100%;
   min-height: 50px;
-  margin-top: 6px;
-  padding-top: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid rgba(148, 163, 184, 0.45);
   display: flex;
   align-items: center;
@@ -1405,6 +1431,15 @@ body {
   color: #4b5563;
   font-size: 11.5px;
   font-weight: 700;
+}
+
+.ad-placeholder.is-pc {
+  max-width: 728px;
+  height: 90px;
+  min-height: 90px;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(203, 213, 225, 0.45);
+  color: #cbd5e1;
 }
 
 .ad-placeholder[hidden] { display: none; }
@@ -1494,6 +1529,14 @@ body {
   letter-spacing: 0.04em;
 }
 
+.start-sub-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .start-help-btn {
   background: transparent;
   border: 1.5px solid #cbd5e1;
@@ -1512,6 +1555,48 @@ body {
 
 .start-help-btn:active {
   transform: scale(0.96);
+}
+
+.start-privacy-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.start-privacy-btn:hover {
+  color: var(--text-main);
+}
+
+.modal-privacy {
+  text-align: left;
+  max-width: 350px;
+}
+
+.privacy-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.privacy-body p {
+  margin: 0;
+}
+
+.privacy-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  background: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 4px;
 }
 
 /* ================= モーダル ================= */
@@ -2297,5 +2382,5 @@ body {
 @media (max-height: 670px) {
   .app-shell { gap: 4px; padding: 4px 14px 6px; }
   .game-header { padding: 5px 8px; gap: 3px; }
-  .ad-footer { margin-top: 4px; padding-top: 6px; }
+  .ad-footer { margin-top: 8px; padding-top: 8px; }
 }
