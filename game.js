@@ -12,7 +12,7 @@
     /^(localhost|127\.0\.0\.1|\[\:\:1\])$/.test(window.location.hostname);
   const IS_PRODUCTION = !IS_LOCAL_DEV; // ローカル確認時は誤クリック防止でダミー枠を表示
   const ADMAX_PC_ID = '623cda47ca6f0497edc0f6fc345d5073';
-  const ADMAX_SP_ID = 'dd2771f47efe657df72642d04b4212e7';
+  const ADMAX_SP_ID = 'e7b2139ba69224333941bf3142cef46c';
   const STORAGE_KEY = 'densha_endless_2048_v1';
 
   function getMaxBags(count) {
