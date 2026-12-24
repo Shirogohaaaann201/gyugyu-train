@@ -1005,16 +1005,21 @@
     els.topDoorBar.innerHTML = '';
     els.bottomDoorBar.innerHTML = '';
 
+    const isNarrowDoor = cellSize < 48;
+    const openDoorFont = cellSize < 36 ? '7px' : isNarrowDoor ? '8.5px' : '';
+    const closedDoorFont = cellSize < 36 ? '7px' : cellSize < 44 ? '8px' : '';
+
     for (const d of doors) {
       const gate = document.createElement('div');
       gate.className = `door-gate door-${d.color}`;
       gate.dataset.doorKey = `${d.col},${d.edge === 'top' ? 0 : ROWS - 1},${d.edge}`;
-      gate.style.left = `${d.col * cellSize + 3}px`;
-      gate.style.width = `${cellSize - 6}px`;
+      gate.style.left = `${d.col * cellSize + 2}px`;
+      gate.style.width = `${cellSize - 4}px`;
 
       const arrow = document.createElement('span');
       arrow.className = 'door-arrow';
-      arrow.textContent = d.edge === 'top' ? '▲ EXIT' : '▼ EXIT';
+      arrow.textContent = isNarrowDoor ? 'EXIT' : d.edge === 'top' ? '▲ EXIT' : '▼ EXIT';
+      if (openDoorFont) arrow.style.fontSize = openDoorFont;
       gate.appendChild(arrow);
 
       (d.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
@@ -1024,12 +1029,13 @@
       const gate = document.createElement('div');
       gate.className = `door-gate is-closed closed-${c.color}`;
       gate.setAttribute('aria-label', `${COLOR_LABELS[c.color]}出口なし`);
-      gate.style.left = `${c.col * cellSize + 3}px`;
-      gate.style.width = `${cellSize - 6}px`;
+      gate.style.left = `${c.col * cellSize + 2}px`;
+      gate.style.width = `${cellSize - 4}px`;
 
       const label = document.createElement('span');
       label.className = 'door-arrow';
       label.textContent = `${COLOR_LABELS[c.color]} ×`;
+      if (closedDoorFont) label.style.fontSize = closedDoorFont;
       gate.appendChild(label);
 
       (c.edge === 'top' ? els.topDoorBar : els.bottomDoorBar).appendChild(gate);
