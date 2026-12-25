@@ -973,6 +973,70 @@
     return false;
   }
 
+  function getEscapeHint(src = state) {
+    if (!src || src.pieces.length < 18) return null;
+    const dirs = [[0, -1, 'up'], [0, 1, 'down'], [-1, 0, 'left'], [1, 0, 'right']];
+    const escapeDirs = [];
+    for (const [dx, dy, name] of dirs) {
+      const res = simulateGlobalSlide(src, dx, dy);
+      if (res.aisleProgress) return null;
+      if (dy !== 0 && res.movedAny) {
+        if (
+          simulateGlobalSlide(res.nextState, -1, 0).aisleProgress ||
+          simulateGlobalSlide(res.nextState, 1, 0).aisleProgress
+        ) {
+          escapeDirs.push(name);
+        }
+      }
+    }
+    const seats = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (const side of ['left', 'right']) {
+        const res = inspectStandUp(src, side, r);
+        if (res.ok && res.mode !== 'empty') {
+          seats.push({ side, row: r });
+        }
+      }
+    }
+    if (seats.length === 0 && escapeDirs.length === 0) return null;
+    return { seats, dirs: escapeDirs };
+  }
+
+  function clearEscapeHints() {
+    if (els.benchLayer) {
+      els.benchLayer.querySelectorAll('.bench-pax.is-escape-hint').forEach((el) => {
+        el.classList.remove('is-escape-hint');
+      });
+    }
+    if (els.fxLayer) {
+      els.fxLayer.querySelectorAll('.escape-dir-hint').forEach((el) => el.remove());
+    }
+  }
+
+  function updateEscapeHints() {
+    clearEscapeHints();
+    if (!hasStarted || isGameOver || !state) return;
+    const hint = getEscapeHint(state);
+    if (!hint) return;
+    if (hint.seats.length > 0) {
+      for (const { side, row } of hint.seats) {
+        const el = els.benchLayer?.querySelector(`.bench-pax.is-${side}[data-row="${row}"]`);
+        if (el) el.classList.add('is-escape-hint');
+      }
+      return;
+    }
+    if (hint.dirs.length > 0 && els.fxLayer) {
+      const { ox, oy } = getFxGridOffset();
+      const dir = hint.dirs[0];
+      const badge = document.createElement('div');
+      badge.className = 'escape-dir-hint';
+      badge.textContent = dir === 'up' ? '↑' : '↓';
+      badge.style.left = `${ox + (cellSize * COLS) / 2}px`;
+      badge.style.top = dir === 'up' ? `${oy + 8}px` : `${oy + cellSize * ROWS - 42}px`;
+      els.fxLayer.appendChild(badge);
+    }
+  }
+
   // ================= レンダリング =================
   let lastViewportW = 0;
   let lastViewportH = 0;
@@ -1992,7 +2056,9 @@
       await delay(300);
       if (token !== runToken) return;
       handleGameOver();
+      return;
     }
+    updateEscapeHints();
   }
 
   // ================= 操作実行 =================
@@ -2017,6 +2083,7 @@
     const token = runToken;
     isAnimating = true;
     clearResetConfirm();
+    clearEscapeHints();
 
     nextState.moves += 1;
     state = nextState;
@@ -2060,6 +2127,7 @@
     const token = runToken;
     isAnimating = true;
     clearResetConfirm();
+    clearEscapeHints();
     const prevStation = getStationNumber();
 
     const benchArr = side === 'left' ? state.leftBench : state.rightBench;
@@ -2869,6 +2937,7 @@
 
   function resetGame() {
     clearResetConfirm();
+    clearEscapeHints();
     runToken += 1;
     state = createInitialState();
     runStartBest = save.bestScore;

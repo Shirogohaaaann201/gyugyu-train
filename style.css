@@ -888,6 +888,47 @@ body {
 
 .bench-pax.shake-locked .bench-pax-inner { animation: lockedShake 0.28s ease; }
 
+.bench-pax.is-escape-hint {
+  z-index: 12;
+}
+
+.bench-pax.is-escape-hint .bench-pax-inner {
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #4ade80, 0 0 14px rgba(74, 222, 128, 0.85);
+  animation: escapeHintPulse 0.95s ease-in-out infinite;
+}
+
+@keyframes escapeHintPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+.escape-dir-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  color: #064e3b;
+  background: rgba(110, 231, 183, 0.95);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(6, 78, 59, 0.35);
+  pointer-events: none;
+  animation: escapeDirBob 0.9s ease-in-out infinite;
+}
+
+@keyframes escapeDirBob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
+
 @keyframes lockedShake {
   0%, 100% { margin-left: 0; }
   25% { margin-left: -4px; }
@@ -1758,6 +1799,8 @@ body {
   white-space: nowrap;
 }
 
+.ranking-me-bar[hidden] { display: none; }
+
 .ranking-me-bar {
   margin-top: 2px;
   padding: 8px 10px;
@@ -1792,6 +1835,8 @@ body {
   color: #64748b;
   text-align: center;
 }
+
+.ranking-submit-box[hidden] { display: none; }
 
 .ranking-submit-box {
   margin-bottom: 12px;
