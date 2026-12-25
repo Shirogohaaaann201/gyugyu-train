@@ -128,6 +128,7 @@
     startOverlay: document.getElementById('start-overlay'),
     startBestVal: document.getElementById('start-best-val'),
     btnStart: document.getElementById('btn-start'),
+    btnStartRanking: document.getElementById('btn-start-ranking'),
     btnStartHelp: document.getElementById('btn-start-help'),
     resultModal: document.getElementById('result-modal'),
     modalBadge: document.getElementById('modal-badge'),
@@ -137,7 +138,18 @@
     resStationSub: document.getElementById('res-station-sub'),
     resExitedVal: document.getElementById('res-exited-val'),
     resBagsVal: document.getElementById('res-bags-val'),
+    rankingSubmitBox: document.getElementById('ranking-submit-box'),
+    rankingNameInput: document.getElementById('ranking-name-input'),
+    btnSubmitRanking: document.getElementById('btn-submit-ranking'),
+    rankingSubmitStatus: document.getElementById('ranking-submit-status'),
     modalActions: document.getElementById('modal-actions'),
+    rankingModal: document.getElementById('ranking-modal'),
+    btnCloseRanking: document.getElementById('btn-close-ranking'),
+    btnRankCurrent: document.getElementById('btn-rank-current'),
+    btnRankPrev: document.getElementById('btn-rank-prev'),
+    rankingPeriod: document.getElementById('ranking-period'),
+    rankingList: document.getElementById('ranking-list'),
+    rankingMeBar: document.getElementById('ranking-me-bar'),
     helpModal: document.getElementById('help-modal'),
     helpViewport: document.getElementById('help-viewport'),
     helpTrack: document.getElementById('help-track'),
@@ -272,6 +284,11 @@
   let hasStarted = false;
   let runToken = 0;
   let runStartBest = save.bestScore;
+  let currentRunId = generatePlayerId();
+  let runSubmitted = false;
+  let runSubmittedRank = null;
+  let activeRankingWeek = 'current';
+  let rankingFetchSeq = 0;
   let resetConfirmTimer = null;
   let helpSlideIdx = 0;
   let helpSlideCount = 0;
@@ -305,6 +322,7 @@
       muted: false,
       playerId: generatePlayerId(),
       playerName: generatePlayerName(),
+      rankingName: '',
     };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -315,6 +333,7 @@
           muted: Boolean(p.muted),
           playerId: typeof p.playerId === 'string' && p.playerId ? p.playerId : fallback.playerId,
           playerName: typeof p.playerName === 'string' && p.playerName ? p.playerName : fallback.playerName,
+          rankingName: typeof p.rankingName === 'string' ? [...p.rankingName].slice(0, 12).join('') : '',
         };
         if (!p.playerId || !p.playerName) {
           try {
@@ -2487,6 +2506,216 @@
     if (els.startOverlay) els.startOverlay.hidden = true;
   }
 
+  // ================= 週間ランキング =================
+  async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...options, signal: ctrl.signal });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = null;
+      }
+      return { ok: res.ok, status: res.status, data };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function setRankingTabUi(week) {
+    activeRankingWeek = week === 'prev' ? 'prev' : 'current';
+    if (els.btnRankCurrent) {
+      const on = activeRankingWeek === 'current';
+      els.btnRankCurrent.classList.toggle('is-active', on);
+      els.btnRankCurrent.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    if (els.btnRankPrev) {
+      const on = activeRankingWeek === 'prev';
+      els.btnRankPrev.classList.toggle('is-active', on);
+      els.btnRankPrev.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+
+  function renderRankingMessage(msg) {
+    if (!els.rankingList) return;
+    els.rankingList.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'ranking-empty';
+    el.textContent = msg;
+    els.rankingList.appendChild(el);
+    if (els.rankingMeBar) els.rankingMeBar.hidden = true;
+  }
+
+  async function loadRanking(week = activeRankingWeek) {
+    if (!els.rankingList) return;
+    setRankingTabUi(week);
+    const seq = ++rankingFetchSeq;
+    if (els.rankingPeriod) els.rankingPeriod.textContent = '';
+    renderRankingMessage('読み込み中…');
+
+    try {
+      const qs = `week=${encodeURIComponent(activeRankingWeek)}&player_id=${encodeURIComponent(save.playerId)}`;
+      const { ok, data } = await fetchJsonWithTimeout(`/api/ranking?${qs}`);
+      if (seq !== rankingFetchSeq) return;
+      if (!ok || !data || !Array.isArray(data.entries)) {
+        renderRankingMessage(data?.error || 'ランキングに接続できませんでした');
+        return;
+      }
+
+      if (els.rankingPeriod) {
+        els.rankingPeriod.textContent = data.weekLabel ? `${data.weekLabel}` : '';
+      }
+
+      els.rankingList.innerHTML = '';
+      if (data.entries.length === 0) {
+        renderRankingMessage(
+          activeRankingWeek === 'prev'
+            ? '先週の記録はありません'
+            : 'まだ記録がありません。一番乗りを目指そう！'
+        );
+        return;
+      }
+
+      let meInTop = false;
+      for (const entry of data.entries) {
+        if (entry.is_me) meInTop = true;
+        const row = document.createElement('div');
+        row.className = `ranking-row${entry.is_me ? ' is-me' : ''}`;
+
+        const rankEl = document.createElement('span');
+        rankEl.className = `ranking-rank${entry.rank <= 3 ? ` is-${entry.rank}` : ''}`;
+        rankEl.textContent = String(entry.rank);
+
+        const info = document.createElement('div');
+        info.className = 'ranking-info';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'ranking-name';
+        nameEl.textContent = entry.name || 'ななし';
+
+        const metaEl = document.createElement('span');
+        metaEl.className = 'ranking-meta';
+        metaEl.textContent = `L${entry.lap} ST.${entry.station} · 降${entry.exited}`;
+
+        info.appendChild(nameEl);
+        info.appendChild(metaEl);
+
+        const scoreEl = document.createElement('span');
+        scoreEl.className = 'ranking-score';
+        scoreEl.textContent = Number(entry.score || 0).toLocaleString();
+
+        row.appendChild(rankEl);
+        row.appendChild(info);
+        row.appendChild(scoreEl);
+        els.rankingList.appendChild(row);
+      }
+
+      if (els.rankingMeBar) {
+        if (!meInTop && data.me) {
+          els.rankingMeBar.innerHTML = '';
+          const tag = document.createElement('span');
+          tag.className = 'ranking-me-tag';
+          tag.textContent = `あなた ${data.me.rank}位`;
+
+          const info = document.createElement('div');
+          info.className = 'ranking-info';
+          const nameEl = document.createElement('span');
+          nameEl.className = 'ranking-name';
+          nameEl.textContent = data.me.name || 'ななし';
+          info.appendChild(nameEl);
+
+          const scoreEl = document.createElement('span');
+          scoreEl.className = 'ranking-score';
+          scoreEl.textContent = Number(data.me.score || 0).toLocaleString();
+
+          els.rankingMeBar.appendChild(tag);
+          els.rankingMeBar.appendChild(info);
+          els.rankingMeBar.appendChild(scoreEl);
+          els.rankingMeBar.hidden = false;
+        } else {
+          els.rankingMeBar.hidden = true;
+        }
+      }
+    } catch (_) {
+      if (seq !== rankingFetchSeq) return;
+      renderRankingMessage('ランキングに接続できませんでした');
+    }
+  }
+
+  function openRankingModal(week = 'current') {
+    if (!els.rankingModal) return;
+    sfx.tap();
+    els.rankingModal.hidden = false;
+    loadRanking(week);
+  }
+
+  function closeRankingModal() {
+    if (els.rankingModal) els.rankingModal.hidden = true;
+  }
+
+  async function submitCurrentScore() {
+    if (!isGameOver || runSubmitted || !state || state.score <= 0) return;
+    if (!els.btnSubmitRanking || !els.rankingSubmitStatus) return;
+
+    const rawName = els.rankingNameInput ? els.rankingNameInput.value : '';
+    const trimmedName = [...rawName.trim()].slice(0, 12).join('');
+    save.rankingName = trimmedName;
+    persistSave();
+
+    const stationNum = getStationNumber();
+    const { lap } = getLapInfo(stationNum);
+    const clearedBags = state.clearedBags || 0;
+
+    els.btnSubmitRanking.disabled = true;
+    if (els.rankingNameInput) els.rankingNameInput.disabled = true;
+    els.rankingSubmitStatus.classList.remove('is-error');
+    els.rankingSubmitStatus.textContent = '送信中…';
+
+    try {
+      const { ok, data } = await fetchJsonWithTimeout('/api/ranking', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          player_id: save.playerId,
+          player_name: trimmedName,
+          score: state.score,
+          station: stationNum,
+          lap,
+          exited: state.exitedCount,
+          bags: clearedBags,
+          run_id: currentRunId,
+        }),
+      });
+
+      if (!ok || !data?.ok) {
+        els.rankingSubmitStatus.classList.add('is-error');
+        els.rankingSubmitStatus.textContent = data?.error || '登録できませんでした';
+        els.btnSubmitRanking.disabled = false;
+        if (els.rankingNameInput) els.rankingNameInput.disabled = false;
+        return;
+      }
+
+      runSubmitted = true;
+      runSubmittedRank = Number(data.rank) || null;
+      els.btnSubmitRanking.textContent = '登録済み';
+      if (data.updated) {
+        els.rankingSubmitStatus.textContent = `今週 ${data.rank}位 に登録しました！（${data.name}）`;
+        sfx.merge();
+      } else if (data.alreadySubmitted) {
+        els.rankingSubmitStatus.textContent = `登録済みです（今週 ${data.rank}位）`;
+      } else {
+        els.rankingSubmitStatus.textContent = `今週の自己ベスト（${Number(data.bestScore || 0).toLocaleString()} / ${data.rank}位）を維持しました`;
+      }
+    } catch (_) {
+      els.rankingSubmitStatus.classList.add('is-error');
+      els.rankingSubmitStatus.textContent = '通信できませんでした';
+      els.btnSubmitRanking.disabled = false;
+      if (els.rankingNameInput) els.rankingNameInput.disabled = false;
+    }
+  }
+
   // ================= ゲームオーバー＆リセット =================
   function handleGameOver() {
     isGameOver = true;
@@ -2512,6 +2741,26 @@
     els.resExitedVal.textContent = `${state.exitedCount}`;
     els.resBagsVal.textContent = `${clearedBags}`;
 
+    if (els.rankingSubmitBox) {
+      if (state.score > 0) {
+        els.rankingSubmitBox.hidden = false;
+        if (els.rankingNameInput) {
+          els.rankingNameInput.value = save.rankingName || '';
+          els.rankingNameInput.disabled = runSubmitted;
+        }
+        if (els.btnSubmitRanking) {
+          els.btnSubmitRanking.disabled = runSubmitted;
+          els.btnSubmitRanking.textContent = runSubmitted ? '登録済み' : 'ランキング登録';
+        }
+        if (els.rankingSubmitStatus) {
+          els.rankingSubmitStatus.classList.remove('is-error');
+          els.rankingSubmitStatus.textContent = '';
+        }
+      } else {
+        els.rankingSubmitBox.hidden = true;
+      }
+    }
+
     els.modalActions.innerHTML = '';
     const retryBtn = document.createElement('button');
     retryBtn.className = 'btn-primary';
@@ -2532,17 +2781,26 @@
         lap,
         exitedCount: state.exitedCount,
         clearedBags,
+        rank: runSubmittedRank,
       });
     });
     els.modalActions.appendChild(shareBtn);
 
+    const rankBtn = document.createElement('button');
+    rankBtn.className = 'btn-ranking-open';
+    rankBtn.type = 'button';
+    rankBtn.textContent = '週間ランキングを見る';
+    rankBtn.addEventListener('click', () => openRankingModal('current'));
+    els.modalActions.appendChild(rankBtn);
+
     els.resultModal.hidden = false;
   }
 
-  function shareToX({ score, stationNum, lap, exitedCount, clearedBags }) {
+  function shareToX({ score, stationNum, lap, exitedCount, clearedBags, rank }) {
     const gameUrl = `${window.location.origin}${window.location.pathname}`;
+    const rankPart = rank ? `・週間${rank}位` : '';
     const text =
-      `ぎゅうぎゅうトレイン ${score.toLocaleString()}点（LAP ${lap} / ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
+      `ぎゅうぎゅうトレイン ${score.toLocaleString()}点${rankPart}（LAP ${lap} / ST.${stationNum} / 降客${exitedCount} / 荷物${clearedBags}）\n` +
       `#ぎゅうぎゅうトレイン #ブラウザゲーム\n`;
     const shareUrl =
       `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(gameUrl)}`;
@@ -2614,6 +2872,9 @@
     runToken += 1;
     state = createInitialState();
     runStartBest = save.bestScore;
+    currentRunId = generatePlayerId();
+    runSubmitted = false;
+    runSubmittedRank = null;
     lastRenderedScore = 0;
     isAnimating = false;
     isGameOver = false;
@@ -2649,8 +2910,46 @@
     if (els.btnStart) {
       els.btnStart.addEventListener('click', startGame);
     }
+    if (els.btnStartRanking) {
+      els.btnStartRanking.addEventListener('click', () => openRankingModal('current'));
+    }
     if (els.btnStartHelp) {
       els.btnStartHelp.addEventListener('click', openHelpModal);
+    }
+    if (els.btnSubmitRanking) {
+      els.btnSubmitRanking.addEventListener('click', submitCurrentScore);
+    }
+    if (els.rankingNameInput) {
+      els.rankingNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitCurrentScore();
+        }
+      });
+    }
+    if (els.btnCloseRanking) {
+      els.btnCloseRanking.addEventListener('click', closeRankingModal);
+    }
+    if (els.rankingModal) {
+      els.rankingModal.addEventListener('click', (e) => {
+        if (e.target === els.rankingModal) closeRankingModal();
+      });
+    }
+    if (els.btnRankCurrent) {
+      els.btnRankCurrent.addEventListener('click', () => {
+        if (activeRankingWeek !== 'current') {
+          sfx.tap();
+          loadRanking('current');
+        }
+      });
+    }
+    if (els.btnRankPrev) {
+      els.btnRankPrev.addEventListener('click', () => {
+        if (activeRankingWeek !== 'prev') {
+          sfx.tap();
+          loadRanking('prev');
+        }
+      });
     }
 
     els.btnReset.addEventListener('click', onResetButtonClick);
@@ -2698,8 +2997,15 @@
     }
 
     window.addEventListener('keydown', (e) => {
+      if (els.rankingModal && !els.rankingModal.hidden) {
+        if (e.key === 'Escape') closeRankingModal();
+        return;
+      }
       if (els.privacyModal && !els.privacyModal.hidden) {
         if (e.key === 'Escape') els.privacyModal.hidden = true;
+        return;
+      }
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
         return;
       }
       if (!els.helpModal.hidden) {

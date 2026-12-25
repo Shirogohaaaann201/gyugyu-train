@@ -1,0 +1,13 @@
+name = "gyugyu-train"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gyugyu-ranking"
+database_id = "2ea73c86-a6ba-491d-b604-9c9c182c87f0"

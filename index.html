@@ -181,6 +181,7 @@
       </div>
       <button id="btn-start" class="btn-primary start-btn" type="button">START！</button>
       <div class="start-sub-actions">
+        <button id="btn-start-ranking" class="start-help-btn is-ranking" type="button">ランキング</button>
         <button id="btn-start-help" class="start-help-btn" type="button">ルールを見る</button>
         <button id="btn-privacy" class="start-privacy-btn" type="button">プライバシー</button>
       </div>
@@ -207,6 +208,13 @@
           <span class="result-stat-label">消した荷物</span>
           <span class="result-stat-val" id="res-bags-val">0</span>
         </div>
+      </div>
+      <div class="ranking-submit-box" id="ranking-submit-box" hidden>
+        <div class="ranking-submit-row">
+          <input id="ranking-name-input" class="ranking-input" type="text" maxlength="12" placeholder="ななし" autocomplete="nickname" aria-label="ランキング表示名（最大12文字）" />
+          <button id="btn-submit-ranking" class="ranking-submit-btn" type="button">ランキング登録</button>
+        </div>
+        <div class="ranking-submit-status" id="ranking-submit-status" aria-live="polite"></div>
       </div>
       <div class="modal-actions" id="modal-actions"></div>
     </div>
@@ -237,6 +245,26 @@
     </div>
   </div>
 
+  <!-- 週間ランキングモーダル -->
+  <div class="modal-backdrop" id="ranking-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ranking-modal-title">
+    <div class="modal-card modal-ranking">
+      <div class="stage-modal-header">
+        <h2 class="modal-title" id="ranking-modal-title">週間ランキング</h2>
+        <button id="btn-close-ranking" class="close-modal-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="ranking-toolbar">
+        <div class="ranking-tabs" role="tablist" aria-label="集計期間">
+          <button id="btn-rank-current" class="ranking-tab is-active" type="button" role="tab" aria-selected="true">今週</button>
+          <button id="btn-rank-prev" class="ranking-tab" type="button" role="tab" aria-selected="false">先週</button>
+        </div>
+        <span class="ranking-period" id="ranking-period"></span>
+      </div>
+      <div class="ranking-list" id="ranking-list" role="region" aria-live="polite"></div>
+      <div class="ranking-me-bar" id="ranking-me-bar" hidden></div>
+      <p class="ranking-foot">毎週月曜 0:00（日本時間）にリセット・上位20件</p>
+    </div>
+  </div>
+
   <!-- プライバシーポリシーモーダル -->
   <div class="modal-backdrop" id="privacy-modal" hidden role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title">
     <div class="modal-card modal-privacy">
@@ -246,8 +274,8 @@
       </div>
       <div class="privacy-body">
         <p><b>広告配信について</b><br />当サイトでは第三者配信の広告サービス「忍者AdMax」を利用しています。広告配信事業者はユーザーの興味に応じた広告表示のため、Cookie等の情報を使用することがあります。</p>
-        <p><b>端末内保存について</b><br />ハイスコア・音量設定・匿名識別情報はブラウザの <code>localStorage</code> に保存され、外部サーバーへ個人情報を送信することはありません。</p>
-        <p><b>お問い合わせ</b><br />不具合報告やご意見は、当サイトの公開元ページ・案内SNSまでご連絡ください。</p>
+        <p><b>端末内保存・ランキングについて</b><br />ハイスコア・音量設定・匿名識別ID・前回入力した表示名はブラウザの <code>localStorage</code> に保存されます。ランキング登録時のみ、任意入力のニックネーム（未入力は「ななし」）・スコア・到達記録・匿名識別IDを Cloudflare D1 に送信します。</p>
+        <p><b>お問い合わせ</b><br />不具合報告・記録の削除依頼・ご意見は、当サイトの公開元ページ・案内SNSまでご連絡ください。</p>
       </div>
     </div>
   </div>

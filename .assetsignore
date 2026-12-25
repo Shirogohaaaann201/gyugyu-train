@@ -1,0 +1,6 @@
+worker.js
+wrangler.toml
+schema.sql
+*.md
+.git
+.gitignore
