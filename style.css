@@ -1838,6 +1838,34 @@ body {
 
 .ranking-submit-box[hidden] { display: none; }
 
+.result-rank-preview[hidden] { display: none; }
+
+.result-rank-preview {
+  margin: -4px 0 12px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-rank-preview.is-rankin {
+  background: #fef9c3;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 13.5px;
+}
+
+.result-rank-preview.is-loading {
+  color: #64748b;
+  font-size: 11.5px;
+}
+
 .ranking-submit-box {
   margin-bottom: 12px;
   padding: 9px;

@@ -142,6 +142,31 @@ async function handleGetRanking(request, env) {
     };
   }
 
+  let preview = null;
+  const rawPreview = url.searchParams.get('preview_score');
+  if (weekParam === 'current' && rawPreview !== null && rawPreview !== '') {
+    const previewScore = toSafeInt(rawPreview, 1, MAX_SCORE);
+    if (previewScore !== null) {
+      const cntRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM weekly_scores
+         WHERE week_id = ?1
+           AND player_id != ?2
+           AND score >= ?3`
+      )
+        .bind(weekId, playerId || '', previewScore)
+        .first();
+      const projectedRank = Number(cntRow?.cnt || 0) + 1;
+      const isWeeklyBest = !meRow || previewScore > Number(meRow.score || 0);
+      preview = {
+        score: previewScore,
+        projectedRank,
+        isWeeklyBest,
+        canRegister: isWeeklyBest && projectedRank <= TOP_LIMIT,
+      };
+    }
+  }
+
   return jsonResponse({
     week: weekParam,
     weekId,
@@ -149,6 +174,7 @@ async function handleGetRanking(request, env) {
     total: Number(countRes?.total || 0),
     entries,
     me,
+    preview,
   });
 }
 

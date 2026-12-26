@@ -134,6 +134,7 @@
     modalBadge: document.getElementById('modal-badge'),
     modalTitle: document.getElementById('modal-title'),
     resultScoreBig: document.getElementById('result-score-big'),
+    resultRankPreview: document.getElementById('result-rank-preview'),
     resStationVal: document.getElementById('res-station-val'),
     resStationSub: document.getElementById('res-station-sub'),
     resExitedVal: document.getElementById('res-exited-val'),
@@ -289,6 +290,7 @@
   let runSubmittedRank = null;
   let activeRankingWeek = 'current';
   let rankingFetchSeq = 0;
+  let resultPreviewSeq = 0;
   let resetConfirmTimer = null;
   let helpSlideIdx = 0;
   let helpSlideCount = 0;
@@ -2770,6 +2772,12 @@
       els.btnSubmitRanking.textContent = '登録済み';
       if (data.updated) {
         els.rankingSubmitStatus.textContent = `今週 ${data.rank}位 に登録しました！（${data.name}）`;
+        if (els.resultRankPreview) {
+          els.resultRankPreview.classList.remove('is-loading');
+          els.resultRankPreview.classList.add('is-rankin');
+          els.resultRankPreview.textContent = `今週 ${data.rank}位 に登録済み！`;
+          els.resultRankPreview.hidden = false;
+        }
         sfx.merge();
       } else if (data.alreadySubmitted) {
         els.rankingSubmitStatus.textContent = `登録済みです（今週 ${data.rank}位）`;
@@ -2781,6 +2789,89 @@
       els.rankingSubmitStatus.textContent = '通信できませんでした';
       els.btnSubmitRanking.disabled = false;
       if (els.rankingNameInput) els.rankingNameInput.disabled = false;
+    }
+  }
+
+  async function loadResultRankPreview(score) {
+    const seq = ++resultPreviewSeq;
+    const previewEl = els.resultRankPreview;
+    const submitBox = els.rankingSubmitBox;
+    if (!previewEl && !submitBox) return;
+
+    if (submitBox) submitBox.hidden = true;
+    if (score <= 0) {
+      if (previewEl) previewEl.hidden = true;
+      return;
+    }
+
+    if (previewEl) {
+      previewEl.classList.remove('is-rankin');
+      previewEl.classList.add('is-loading');
+      previewEl.textContent = '順位を確認中…';
+      previewEl.hidden = false;
+    }
+
+    try {
+      const qs =
+        `week=current&player_id=${encodeURIComponent(save.playerId)}` +
+        `&preview_score=${encodeURIComponent(String(score))}`;
+      const { ok, data } = await fetchJsonWithTimeout(`/api/ranking?${qs}`);
+      if (seq !== resultPreviewSeq || !isGameOver || els.resultModal.hidden) return;
+      if (!ok || !data?.preview) {
+        if (previewEl) {
+          previewEl.classList.remove('is-loading', 'is-rankin');
+          previewEl.textContent = '順位を確認できませんでした';
+        }
+        return;
+      }
+
+      const { projectedRank, isWeeklyBest, canRegister } = data.preview;
+      if (previewEl) previewEl.classList.remove('is-loading');
+
+      if (canRegister) {
+        if (previewEl) {
+          previewEl.classList.add('is-rankin');
+          previewEl.textContent = `今週 ${projectedRank}位 ランクイン！`;
+          previewEl.hidden = false;
+        }
+        if (submitBox) {
+          submitBox.hidden = false;
+          if (els.rankingNameInput) {
+            els.rankingNameInput.value = save.rankingName || '';
+            els.rankingNameInput.disabled = runSubmitted;
+          }
+          if (els.btnSubmitRanking) {
+            els.btnSubmitRanking.disabled = runSubmitted;
+            els.btnSubmitRanking.textContent = runSubmitted ? '登録済み' : 'ランキング登録';
+          }
+          if (els.rankingSubmitStatus) {
+            els.rankingSubmitStatus.classList.remove('is-error');
+            els.rankingSubmitStatus.textContent = '';
+          }
+        }
+      } else if (isWeeklyBest) {
+        if (previewEl) {
+          previewEl.classList.remove('is-rankin');
+          previewEl.textContent = `今週 ${projectedRank}位相当（登録は20位以内）`;
+          previewEl.hidden = false;
+        }
+      } else {
+        if (previewEl) {
+          previewEl.classList.remove('is-rankin');
+          const meRank = data.me?.rank;
+          const meScore = Number(data.me?.score || 0).toLocaleString();
+          previewEl.textContent = meRank
+            ? `今週のベスト：${meScore}（現在 ${meRank}位）`
+            : `今週 ${projectedRank}位相当`;
+          previewEl.hidden = false;
+        }
+      }
+    } catch (_) {
+      if (seq !== resultPreviewSeq || !isGameOver || els.resultModal.hidden) return;
+      if (previewEl) {
+        previewEl.classList.remove('is-loading', 'is-rankin');
+        previewEl.textContent = '順位を確認できませんでした';
+      }
     }
   }
 
@@ -2809,25 +2900,7 @@
     els.resExitedVal.textContent = `${state.exitedCount}`;
     els.resBagsVal.textContent = `${clearedBags}`;
 
-    if (els.rankingSubmitBox) {
-      if (state.score > 0) {
-        els.rankingSubmitBox.hidden = false;
-        if (els.rankingNameInput) {
-          els.rankingNameInput.value = save.rankingName || '';
-          els.rankingNameInput.disabled = runSubmitted;
-        }
-        if (els.btnSubmitRanking) {
-          els.btnSubmitRanking.disabled = runSubmitted;
-          els.btnSubmitRanking.textContent = runSubmitted ? '登録済み' : 'ランキング登録';
-        }
-        if (els.rankingSubmitStatus) {
-          els.rankingSubmitStatus.classList.remove('is-error');
-          els.rankingSubmitStatus.textContent = '';
-        }
-      } else {
-        els.rankingSubmitBox.hidden = true;
-      }
-    }
+    loadResultRankPreview(state.score);
 
     els.modalActions.innerHTML = '';
     const retryBtn = document.createElement('button');
@@ -2939,11 +3012,14 @@
     clearResetConfirm();
     clearEscapeHints();
     runToken += 1;
+    resultPreviewSeq += 1;
     state = createInitialState();
     runStartBest = save.bestScore;
     currentRunId = generatePlayerId();
     runSubmitted = false;
     runSubmittedRank = null;
+    if (els.resultRankPreview) els.resultRankPreview.hidden = true;
+    if (els.rankingSubmitBox) els.rankingSubmitBox.hidden = true;
     lastRenderedScore = 0;
     isAnimating = false;
     isGameOver = false;
